@@ -28,3 +28,31 @@ need_file() {
   local file="$1"
   [ -f "$file" ] || die "文件不存在: $file"
 }
+
+profile_device() {
+  case "$1" in
+    m28c) printf '%s\n' widora_mangopi-m28c ;;
+    photonicat2) printf '%s\n' ariaboard_photonicat2 ;;
+    *) die "不支持的构建配置：$1（可选：m28c、photonicat2）" ;;
+  esac
+}
+
+rockchip_kernel_patchver() {
+  local openwrt_dir="$1"
+  local key=KERNEL_PATCHVER
+  local version
+
+  if [ -f "$openwrt_dir/.config" ] && grep -Fxq 'CONFIG_TESTING_KERNEL=y' "$openwrt_dir/.config"; then
+    key=KERNEL_TESTING_PATCHVER
+  fi
+  need_file "$openwrt_dir/target/linux/rockchip/Makefile"
+  version="$(awk -v key="$key" '
+    $0 ~ ("^[[:space:]]*" key "[[:space:]]*:?[[:space:]]*=") {
+      sub(/^[^=]*=[[:space:]]*/, "")
+      print $1
+      exit
+    }
+  ' "$openwrt_dir/target/linux/rockchip/Makefile")"
+  [[ "$version" =~ ^[0-9]+\.[0-9]+$ ]] || die "无法检测 rockchip $key"
+  printf '%s\n' "$version"
+}

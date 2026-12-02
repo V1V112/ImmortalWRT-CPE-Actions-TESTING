@@ -17,10 +17,7 @@ BBR_VERSION_EXPECT_FILE="${BBR_VERSION_EXPECT_FILE:-}"
 BBR_VERSION_FALLBACK="${BBR_VERSION_FALLBACK:-}"
 BBR_VERSION_FALLBACK_SOURCE="${BBR_VERSION_FALLBACK_SOURCE:-回退值}"
 
-kernel_patchver="$(
-  awk -F ':=' '/^KERNEL_PATCHVER:=/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$OPENWRT_DIR/target/linux/rockchip/Makefile"
-)"
-[ -n "$kernel_patchver" ] || die "无法检测 rockchip KERNEL_PATCHVER"
+kernel_patchver="$(rockchip_kernel_patchver "$OPENWRT_DIR")"
 
 patch_dirs=(
   "$OPENWRT_DIR/target/linux/generic/backport-$kernel_patchver"
@@ -31,6 +28,14 @@ patch_dirs=(
   "$OPENWRT_DIR/target/linux/generic/pending"
 )
 
+read_bbr_version() {
+  awk '/^[+[:space:]]*#define[[:space:]]+BBR_VERSION[[:space:]]+[0-9]+/ {
+    sub(/^[+[:space:]]*#define[[:space:]]+BBR_VERSION[[:space:]]+/, "")
+    print $1
+    exit
+  }' "$1"
+}
+
 detect_from_patch() {
   local dir="$1"
   local patch_file
@@ -39,9 +44,7 @@ detect_from_patch() {
   [ -d "$dir" ] || return 0
 
   while IFS= read -r -d '' patch_file; do
-    version="$(
-      sed -n 's/^[+[:space:]]*#define[[:space:]]\+BBR_VERSION[[:space:]]\+\([0-9]\+\).*/\1/p' "$patch_file" | head -n 1
-    )"
+    version="$(read_bbr_version "$patch_file")"
     if [ -n "$version" ]; then
       printf '%s\t%s\n' "$version" "${patch_file#"$OPENWRT_DIR"/}"
       return 0
@@ -54,9 +57,7 @@ detect_from_source() {
   local version
 
   while IFS= read -r -d '' source_file; do
-    version="$(
-      sed -n 's/^[[:space:]]*#define[[:space:]]\+BBR_VERSION[[:space:]]\+\([0-9]\+\).*/\1/p' "$source_file" | head -n 1
-    )"
+    version="$(read_bbr_version "$source_file")"
     if [ -n "$version" ]; then
       printf '%s\t%s\n' "$version" "${source_file#"$OPENWRT_DIR"/}"
       return 0

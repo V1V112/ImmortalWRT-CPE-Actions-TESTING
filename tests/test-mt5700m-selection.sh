@@ -4,7 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-PROFILE="$PROJECT_DIR/profiles/m28c/packages.txt"
+COMMON_PACKAGES="$PROJECT_DIR/profiles/common/packages.txt"
 SOURCES="$PROJECT_DIR/feeds/package-sources.conf"
 PREPARE_SCRIPT="$PROJECT_DIR/scripts/prepare-packages.sh"
 LEGACY_MARKER="$PROJECT_DIR/local-packages/mt5700webui-openwrt-server-main/.disabled"
@@ -14,9 +14,9 @@ fail() {
   exit 1
 }
 
-assert_profile_line() {
+assert_common_line() {
   local line="$1"
-  grep -Fqx -- "$line" "$PROFILE" || fail "packages.txt 缺少: $line"
+  grep -Fqx -- "$line" "$COMMON_PACKAGES" || fail "profiles/common/packages.txt 缺少: $line"
 }
 
 assert_source() {
@@ -46,29 +46,69 @@ assert_source() {
     ' "$SOURCES" || fail "package-sources.conf 中的 $name 定义不匹配"
 }
 
-for package in \
-  luci-app-mt5700m \
-  luci-i18n-mt5700m-zh-cn \
-  mt5700m-transport; do
-  assert_profile_line "$package"
+required_packages=(
+  kmod-usb-serial-option
+  kmod-usb-net-cdc-ncm
+  kmod-usb-net-cdc-ether
+  luci-app-mt5700m
+  luci-i18n-mt5700m-zh-cn
+  mt5700m-transport
+)
+retired_packages=(
+  ubus-at-daemon
+  sms-tool_q
+  qmodem
+  luci-app-qmodem
+  luci-app-qmodem-next
+  luci-i18n-qmodem-next-zh-cn
+  sms-forwarder-next
+  modem_scan
+  tom_modem
+  qmodem_monitor
+  at-webserver
+  luci-app-at-webserver
+  luci-i18n-at-webserver-zh-cn
+)
+for package in "${required_packages[@]}"; do
+  assert_common_line "$package"
+done
+for package in "${retired_packages[@]}"; do
+  assert_common_line "-$package"
 done
 
-for package in \
-  ubus-at-daemon \
-  sms-tool_q \
-  qmodem \
-  luci-app-qmodem \
-  luci-app-qmodem-next \
-  luci-i18n-qmodem-next-zh-cn \
-  sms-forwarder-next \
-  modem_scan \
-  tom_modem \
-  qmodem_monitor \
-  at-webserver \
-  luci-app-at-webserver \
-  luci-i18n-at-webserver-zh-cn; do
-  assert_profile_line "-$package"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+for profile in m28c photonicat2; do
+  bash "$PROJECT_DIR/scripts/generate-config.sh" "$tmp" "$PROJECT_DIR/profiles/$profile"
+  config="$tmp/.config"
+  for package in "${required_packages[@]}"; do
+    grep -Fxq "CONFIG_PACKAGE_${package}=y" "$config" || fail "$profile 未选择 $package"
+  done
+  for package in "${retired_packages[@]}"; do
+    grep -Fxq "# CONFIG_PACKAGE_${package} is not set" "$config" ||
+      fail "$profile 未禁用 $package"
+  done
+
+  if [ "$profile" = photonicat2 ]; then
+    # 此设备的软件包由上游设备定义在 make defconfig 时选中。
+    printf 'CONFIG_PACKAGE_kmod-photonicat-pm=y\n' >> "$config"
+  fi
+  bash "$PROJECT_DIR/scripts/validate-build.sh" config "$tmp" "$profile"
+
+  for package in "${required_packages[@]}"; do
+    sed "/^CONFIG_PACKAGE_${package}=y$/d" "$config" > "$tmp/config.missing"
+    mv "$config" "$tmp/config.original"
+    mv "$tmp/config.missing" "$config"
+    if bash "$PROJECT_DIR/scripts/validate-build.sh" config "$tmp" "$profile" > /dev/null 2>&1; then
+      fail "$profile 的配置缺少 $package 时应校验失败"
+    fi
+    mv "$tmp/config.original" "$config"
+  done
 done
+
+if bash "$PROJECT_DIR/scripts/validate-build.sh" config "$tmp" m28c > /dev/null 2>&1; then
+  fail "用 m28c 校验 photonicat2 的配置时应失败"
+fi
 
 assert_source \
   mt5700m \
@@ -101,4 +141,4 @@ if grep -Fq 'customize_qmodem_menu' "$PREPARE_SCRIPT"; then
   fail "prepare-packages.sh 仍包含 QModem 菜单定制"
 fi
 
-printf 'MT5700M 软件包切换校验通过\n'
+printf '双设备 MT5700M 软件包与配置校验通过\n'

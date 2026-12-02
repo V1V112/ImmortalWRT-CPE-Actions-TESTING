@@ -7,47 +7,20 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
 OPENWRT_DIR="${1:-${OPENWRT_DIR:-}}"
-[ -n "$OPENWRT_DIR" ] || die "用法: $0 <openwrt-dir>"
+PROFILE="${2:-}"
+if [ -z "$OPENWRT_DIR" ] || [ -z "$PROFILE" ]; then
+  die "用法: $0 <openwrt-dir> <profile>"
+fi
 need_dir "$OPENWRT_DIR"
+profile_device "$PROFILE" > /dev/null
 
 PROJECT_DIR="${PROJECT_DIR:-$(project_dir)}"
-kernel_patchver="$(
-  awk -F ':=' '/^KERNEL_PATCHVER:=/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$OPENWRT_DIR/target/linux/rockchip/Makefile"
-)"
-[ -n "$kernel_patchver" ] || die "无法检测 rockchip KERNEL_PATCHVER"
+export LC_ALL=C
 
-stage_patches() {
-  local src="$1"
-  local dst="$2"
-  local fallback="${3:-}"
-
-  [ -d "$src" ] || return 0
-
-  if [ ! -d "$dst" ] && [ -n "$fallback" ]; then
-    dst="$fallback"
-  fi
-  need_dir "$dst"
-
-  log "正在把内核补丁放入 ${dst#"$OPENWRT_DIR"/}"
-  rsync -a --include='*.patch' --exclude='*' "$src"/ "$dst"/
-}
-
-apply_openwrt_patches() {
-  local src="$1"
-  local patch_file
-
-  [ -d "$src" ] || return 0
-
-  while IFS= read -r -d '' patch_file; do
+for scope in common "$PROFILE"; do
+  for patch_file in "$PROJECT_DIR/patches/$scope/openwrt/"*.patch; do
+    [ -f "$patch_file" ] || continue
     log "正在应用 OpenWrt 源码树补丁: ${patch_file#"$PROJECT_DIR"/}"
-    patch -d "$OPENWRT_DIR" -p1 --forward < "$patch_file"
-  done < <(find "$src" -name '*.patch' -type f -print0 | sort -z)
-}
-
-stage_patches \
-  "$PROJECT_DIR/patches/kernel/generic" \
-  "$OPENWRT_DIR/target/linux/generic/hack-$kernel_patchver" \
-  "$OPENWRT_DIR/target/linux/generic/hack"
-
-apply_openwrt_patches \
-  "$PROJECT_DIR/patches/kernel/rockchip"
+    patch -d "$OPENWRT_DIR" -p1 --batch --forward < "$patch_file"
+  done
+done

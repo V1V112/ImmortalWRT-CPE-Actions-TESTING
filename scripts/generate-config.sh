@@ -15,11 +15,14 @@ need_dir "$OPENWRT_DIR"
 need_dir "$PROFILE_DIR"
 
 PROJECT_DIR="${PROJECT_DIR:-$(project_dir)}"
+COMMON_PROFILE="$PROJECT_DIR/profiles/common"
 TARGET_CONFIG="$PROFILE_DIR/target.config"
 PACKAGES_FILE="$PROFILE_DIR/packages.txt"
 CUSTOM_CONFIG="$PROJECT_DIR/configs/custom.config"
 OUT="$OPENWRT_DIR/.config"
 
+need_file "$COMMON_PROFILE/target.config"
+need_file "$COMMON_PROFILE/packages.txt"
 need_file "$TARGET_CONFIG"
 need_file "$PACKAGES_FILE"
 
@@ -71,6 +74,10 @@ trap 'rm -f "$tmp"' EXIT
 
 {
   printf '# 由 scripts/generate-config.sh 生成\n\n'
+  cat "$COMMON_PROFILE/target.config"
+  printf '\n# 来自 %s 的软件包\n' "$COMMON_PROFILE/packages.txt"
+  emit_packages_from_text < "$COMMON_PROFILE/packages.txt"
+  printf '\n'
   cat "$TARGET_CONFIG"
   printf '\n# 来自 %s 的软件包\n' "$PACKAGES_FILE"
   emit_packages_from_text < "$PACKAGES_FILE"

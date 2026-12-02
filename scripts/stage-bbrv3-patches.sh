@@ -11,13 +11,10 @@ OPENWRT_DIR="${1:-${OPENWRT_DIR:-}}"
 need_dir "$OPENWRT_DIR"
 
 PROJECT_DIR="${PROJECT_DIR:-$(project_dir)}"
-BBRV3_PATCH_ROOT="${BBRV3_PATCH_ROOT:-$PROJECT_DIR/patches/kernel/bbrv3}"
+BBRV3_PATCH_ROOT="${BBRV3_PATCH_ROOT:-$PROJECT_DIR/patches/common/bbrv3}"
 BBRV3_PATCH_SUBDIR="${BBRV3_PATCH_SUBDIR:-bbr3}"
 
-kernel_patchver="$(
-  awk -F ':=' '/^KERNEL_PATCHVER:=/ { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$OPENWRT_DIR/target/linux/rockchip/Makefile"
-)"
-[ -n "$kernel_patchver" ] || die "无法检测 rockchip KERNEL_PATCHVER"
+kernel_patchver="$(rockchip_kernel_patchver "$OPENWRT_DIR")"
 
 src="$BBRV3_PATCH_ROOT/kernel-$kernel_patchver/$BBRV3_PATCH_SUBDIR"
 if [ ! -d "$src" ]; then

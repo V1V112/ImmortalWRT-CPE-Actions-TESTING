@@ -10,13 +10,13 @@
 enable_bbrv3=true
 ```
 
-启用后，`scripts/stage-bbrv3-patches.sh` 会从 `target/linux/rockchip/Makefile` 检测 Rockchip 目标使用的 `KERNEL_PATCHVER`，再把 `patches/kernel/bbrv3/kernel-<kernel-version>/bbr3/*.patch` 中匹配的补丁放入 `target/linux/generic/backport-<kernel-version>/`。
+启用后，`scripts/stage-bbrv3-patches.sh` 在 `make defconfig` 完成后读取 Rockchip 目标的内核版本。若最终配置选中测试内核，脚本读取 `KERNEL_TESTING_PATCHVER`。随后会把 `patches/common/bbrv3/kernel-<kernel-version>/bbr3/*.patch` 中匹配的补丁放入 `target/linux/generic/backport-<kernel-version>/`。
 
 当前本地补丁集：
 
 ```text
-patches/kernel/bbrv3/kernel-6.12/bbr3/
-patches/kernel/bbrv3/kernel-6.18/bbr3/
+patches/common/bbrv3/kernel-6.12/bbr3/
+patches/common/bbrv3/kernel-6.18/bbr3/
 ```
 
 如果 ImmortalWrt 切换到了本仓库尚未提供补丁的内核版本，脚本会提前失败，并打印当前可用的本地内核版本。
@@ -33,13 +33,13 @@ enable_bbrv3=false
 
 1. 不会放置本地 BBRv3 补丁。
 2. 构建会使用 ImmortalWrt 默认的 `tcp_bbr.c`，按 BBR v1 处理。
-3. `kmod-tcp-bbr` 仍会通过 `profiles/m28c/packages.txt` 编入固件。
-4. `kmod-sched` 仍会通过 `profiles/m28c/packages.txt` 编入固件；该软件包提供 `sch_fq.ko`，也就是 `net.core.default_qdisc=fq` 所需的模块。
+3. `kmod-tcp-bbr` 仍会通过 `profiles/common/packages.txt` 编入固件。
+4. `kmod-sched` 仍会通过 `profiles/common/packages.txt` 编入固件；该软件包提供 `sch_fq.ko`，也就是 `net.core.default_qdisc=fq` 所需的模块。
 5. `files/etc/sysctl.d/99-bbrv3.conf` 仍会选择 `fq` 和 `bbr`，因此实际启用的是当前内核自带的默认 BBR 实现。
 
 ## fq qdisc 支持
 
-BBR 推荐使用 Linux `fq`，不是 `fq_codel` 或 `fq_pie`。在 ImmortalWrt `v25.12.0-rc2` 的内核模块定义中，`sch_fq` 由 `kmod-sched` 提供。如果 `tc qdisc ... fq` 报错 `Specified qdisc not found`，请检查最终构建配置是否包含：
+BBR 推荐使用 Linux `fq`，不是 `fq_codel` 或 `fq_pie`。在 ImmortalWrt `master` 的内核模块定义中，`sch_fq` 由 `kmod-sched` 提供。如果 `tc qdisc ... fq` 报错 `Specified qdisc not found`，请检查最终构建配置是否包含：
 
 ```text
 CONFIG_PACKAGE_kmod-sched=y
@@ -74,6 +74,6 @@ tc -s qdisc show dev eth0
 必要时可在工作流中覆盖以下环境变量：
 
 ```bash
-BBRV3_PATCH_ROOT=/path/to/patches/kernel/bbrv3
+BBRV3_PATCH_ROOT=/path/to/patches/common/bbrv3
 BBRV3_PATCH_SUBDIR=bbr3
 ```

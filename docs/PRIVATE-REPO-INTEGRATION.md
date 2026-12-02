@@ -170,11 +170,10 @@ git push
 
 ```bash
 # 标记稳定版本
-git tag -a v1.0-v25.12.0-rc2 -m "v25.12.0-rc2 stable configuration"
-git push origin v1.0-v25.12.0-rc2
+git tag -a config-v1.0 -m "stable router configuration"
+git push origin config-v1.0
 
-# 在工作流中指定特定版本
-CUSTOM_CONFIG_BRANCH: v1.0-v25.12.0-rc2
+# 在工作流的 custom_config_branch 输入中填写 config-v1.0
 ```
 
 ### 2. 敏感信息管理

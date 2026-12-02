@@ -1,0 +1,12 @@
+# 光影猫二代的附加软件包，在通用包清单之后加载。
+# 上游设备定义已选入板载 AIC8800 USB 无线驱动和 kmod-photonicat-pm，风扇由 MCU 调速。
+
+# M.2 PCIe MT7922 无线网卡由上游 mt7921e 驱动支持。
+kmod-mt7921e
+# MT7922 无线网卡初始化时加载的固件。
+kmod-mt7922-firmware
+
+# LuCI CPU 调频界面，可设置调频策略和最低、最高频率。
+luci-app-cpufreq
+# CPU 调频界面的简体中文翻译。
+luci-i18n-cpufreq-zh-cn

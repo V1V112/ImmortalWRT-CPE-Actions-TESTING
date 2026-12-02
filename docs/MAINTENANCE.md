@@ -4,9 +4,11 @@
 
 `.github/workflows/build-immortalwrt.yml` 只负责 CI 流程。能放到配置文件和脚本里的东西都不要直接写死在工作流里。
 
-`profiles/m28c/target.config` 只放目标、内核和全局 Kconfig。
+`profiles/common/` 保存共用平台设置和默认软件包，包括两款设备的 MT5700 支持。
 
-`profiles/m28c/packages.txt` 只放软件包选择。
+`profiles/m28c/` 和 `profiles/photonicat2/` 各自选中 `rockchip/armv8` 下的一个上游设备，并可覆盖通用软件包。用户覆盖按 `extra_packages`、`configs/custom.config`、`extra_config` 的顺序加载。
+
+`patches/common/` 保存通用补丁，`patches/m28c/` 和 `patches/photonicat2/` 保存对应设备的补丁。`openwrt/*.patch` 在生成配置前直接应用到 ImmortalWrt 源码树。BBRv3 根据最终配置选择内核版本，再复制到上游内核补丁目录。
 
 `feeds/third-party.feeds` 放默认第三方 feeds，`feeds/custom.feeds` 放你后续自己追加的 feeds。
 
@@ -18,7 +20,7 @@
 
 ## 常见修改
 
-切换 ImmortalWrt 版本：运行 Actions 时修改 `immortalwrt_version`。当前只保留 `master` 和 `v25.12.0-rc2`，默认是 `master`。
+两个入口都固定拉取 ImmortalWrt `master`。`profile` 选择设备，默认为 `photonicat2`。实际提交写入构建日志、Actions 摘要和产物中的 `immortalwrt.commit`。
 
 固定某个第三方包版本：把 `feeds/package-sources.conf` 或 `feeds/third-party.feeds` 里的分支名改成 tag 或 commit 可取到的 ref。
 
@@ -35,3 +37,11 @@
 3. 如果 MosDNS 和上游自带包冲突，检查 `prepare-packages.sh` 是否已删除 `package/feeds/packages/mosdns`。
 4. 如果 Go 包编译失败，优先确认 ImmortalWrt 当前分支的 `feeds/packages/lang/golang` 版本是否满足第三方包要求。
 5. 如果 `/usr/bin` 压缩包识别错了，改成直接放目标二进制文件，或者把压缩包内不需要的其它平台文件删掉。
+
+## 上游与实机验收
+
+核对提交 `73bc086a62f951d96e5d7404f04c4d73e141cad2` 时，Rockchip 使用 Linux 6.18.60。内核的 `drivers/usb/serial/option.c` 包含 `USB_DEVICE_INTERFACE_CLASS(0x3466, 0x3301, 0xff)`，上游注释为 `TDTECH MT5710-CN`。旧本地补丁按整个设备匹配，已移除。 [ImmortalWrt 内核版本](https://github.com/immortalwrt/immortalwrt/blob/73bc086a62f951d96e5d7404f04c4d73e141cad2/target/linux/generic/kernel-6.18) [Linux option 驱动](https://github.com/gregkh/linux/blob/v6.18.60/drivers/usb/serial/option.c#L2514)
+
+- 分别运行两个 profile，确认 `make defconfig` 后的目标、驱动和 MT5700 软件包校验通过。在产物中核对 `immortalwrt.commit`、`profiles.json` 及设备对应的 sysupgrade 镜像。
+- 两台设备分别冷启动，确认 MT5700 上电并枚举为 `3466:3301`。记录可用的 `/dev/ttyUSB*`，对实机 AT 串口发出 `AT` 并确认收到 `OK`。验证使用 NCM 或 ECM 拨号后能获得地址并联网。
+- 光影猫二代在正常负载升温、卸载后降温的过程中，记录 `pcat-pm-fan` 的 `cur_state` 与 `pcat_pm_hwmon_speed_fan` 的 `fan1_input`，确认风扇自动升档和降档，并记录各档的实际 RPM。 [ImmortalWrt 光影猫电源管理驱动](https://github.com/immortalwrt/immortalwrt/blob/73bc086a62f951d96e5d7404f04c4d73e141cad2/package/kernel/photonicat-pm/src/photonicat-pm.c)

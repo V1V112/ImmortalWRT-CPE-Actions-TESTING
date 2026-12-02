@@ -11,7 +11,7 @@
 #
 # 注意：
 # - 这里只是提供源码 feed，不代表软件包一定会内置进固件。
-# - 是否内置由 profiles/<profile>/packages.txt 里的包名决定。
+# - 是否内置由 profiles/common/packages.txt、设备软件包列表与用户覆盖决定。
 # - feed 名称可能会被 OpenWrt 用来生成运行时 APK 源；如果镜像站没有对应
 #   二进制仓库，需要额外排除，避免 apk update 请求不存在的 packages.adb。
 # - scripts/add-feeds.sh 会按 feed 名称和仓库 URL 跳过重复项。

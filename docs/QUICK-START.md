@@ -70,9 +70,9 @@ git push origin main
 
 ### 步骤 6: 测试构建
 
-1. 进入项目 → Actions → 编译 ImmortalWrt M28C 固件
+1. 进入项目 → Actions → 编译 ImmortalWrt 固件（支持私人配置仓库）
 2. 点击 "Run workflow"（运行工作流）
-3. 填写 `custom_config_repo` 等参数
+3. 选择 `profile`（默认 `photonicat2`，可选 `m28c`），填写 `custom_config_repo` 等参数
 4. 等待编译完成
 
 ✅ 完成！现在你的 OpenWrt 配置存储在私人仓库中了。

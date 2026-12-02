@@ -1,12 +1,16 @@
-# ImmortalWrt M28C GitHub Actions 固件构建器
+# ImmortalWrt M28C 与光影猫二代 GitHub Actions 固件构建器
 
-这是一个面向 Widora / MangoPi M28C 的 ImmortalWrt 自动编译项目。仓库通过 GitHub Actions 拉取 ImmortalWrt 源码，合并本项目中的目标配置、软件包列表、第三方源码包、本地软件包、内核补丁和 rootfs overlay，然后生成可下载的 M28C 固件。
+两个 GitHub Actions 入口使用同一套流程，每次为所选设备生成可下载的 ImmortalWrt 固件。构建合并共用配置、设备配置、第三方 feeds、本地软件包、补丁和 rootfs overlay。
 
 ## 构建目标
 
-- ImmortalWrt 版本：默认 `master`，也可选择 `v25.12.0-rc2`
-- 设备平台：`rockchip/armv8`
-- 设备型号：`widora_mangopi-m28c`
+固定拉取 ImmortalWrt `master`，两款设备均使用该分支在 `rockchip/armv8` 下的设备定义。
+
+| Profile | 设备 | 上游设备 ID |
+| --- | --- | --- |
+| `photonicat2`（默认） | 光影猫二代 | `ariaboard_photonicat2` |
+| `m28c` | Widora / MangoPi M28C | `widora_mangopi-m28c` |
+
 - 固件格式：`squashfs`
 - rootfs 分区：`1024 MB`
 - 镜像压缩：启用 `gzip`
@@ -16,8 +20,6 @@
 
 ### 基础系统
 
-- 基于 ImmortalWrt 构建，目标设备固定为 Widora / MangoPi M28C。
-- 默认只编译 M28C 单设备 profile，避免生成无关设备镜像。
 - 使用 SquashFS rootfs，并生成 gzip 压缩镜像。
 - rootfs 分区默认设置为 `1024 MB`，适合内置较多插件和 WebUI 资源。
 - 启用构建日志和 ccache，便于 GitHub Actions 上排错和加速后续构建。
@@ -27,6 +29,7 @@
 - 内置 LuCI Web 管理界面：`luci`、`luci-base`、`luci-ssl`。
 - 内置中文语言包：`luci-i18n-base-zh-cn`。
 - 内置 Argon 主题及配置页：`luci-theme-argon`、`luci-app-argon-config`。
+- 内置 Carbon 主题（`luci-theme-carbon`）。上游初始化脚本会在首次安装时选用 Carbon，可在 LuCI 的「系统 → 系统 → 语言和界面」中切换。 [Carbon 主题](https://github.com/mrjoechen/luci-theme-carbon)
 - 内置网页终端：`ttyd`、`luci-app-ttyd`。
 - 预置多个 `/etc/config/` 配置文件，可在刷入后直接获得较完整的初始配置。
 
@@ -78,7 +81,7 @@ tc -s qdisc show dev eth0
 - 内置 `luci-app-mt5700m`，统一提供 MT5700M 状态、NCM/ECM 拨号、APN/PDP、网络与小区、短信、系统维护和 AT 终端。
 - 同时编入自有原生传输包 `mt5700m-transport`，负责串口/TCP AT 与短信传输；插件运行时不依赖 `ubus-at-daemon`、`sms-tool_q` 或 QModem 服务。
 - 两个软件包的自有代码按 Apache-2.0 发布；历史 QModem 来源及许可边界见插件仓库的 `QMODEM-NOTICE`。
-- 附带 MT5700 USB 串口识别补丁：`999-usb-serial-option-add-mt5700-3466-3301.patch`。
+- 两款设备使用内核 `option` 驱动对 `3466:3301` 的原生匹配。实机验收需要验证模块上电、AT 串口及 NCM 或 ECM 拨号。
 
 ### DNS 与代理
 
@@ -91,14 +94,18 @@ tc -s qdisc show dev eth0
 
 ### 硬件与外设
 
-- 内置 Rockchip / M28C 相关支持包。
-- 内置 AIC8800 SDIO 无线相关模块：`kmod-aic8800-sdio`。
+- M28C 使用 `kmod-aic8800-sdio`，光影猫二代由上游设备定义选入 `kmod-aic8800-usb`。
+- 光影猫二代额外内置 M.2 PCIe MT7922 无线网卡所需的 `kmod-mt7921e` 和 `kmod-mt7922-firmware`。
 - 内置 USB 2.0 / USB 3.0 / USB 存储 / USB 网卡基础支持。
 - 内置 `block-mount`，支持挂载外部存储。
 - 内置 `usbutils`、`pciutils`，便于查看外设识别情况。
 - 内置 `wpad-openssl`，提供较完整的 Wi-Fi 加密能力。
 
 ### 风扇与温控
+
+光影猫二代使用上游设备树与 `kmod-photonicat-pm`，由内核温控通过 MCU 调速。真机升温和降温时，可同时记录 thermal cooling device `pcat-pm-fan` 的 `cur_state` 和 hwmon `pcat_pm_hwmon_speed_fan` 的 `fan1_input`（RPM）。
+
+#### M28C PWM 曲线
 
 - M28C 上游 DTS 已声明 `pwm-fan`。
 - 固件内置 `kmod-hwmon-pwmfan`。
@@ -142,21 +149,20 @@ done
 
 1. 将本仓库推送到自己的 GitHub 仓库。
 2. 打开仓库页面的 `Actions`。
-3. 选择 M28C 固件编译工作流，并点击 `Run workflow`（运行工作流）。
-4. 选择 ImmortalWrt 版本：
-   - `master`：默认上游主分支
-   - `v25.12.0-rc2`：指定版本标签
+3. 选择任一 ImmortalWrt 固件编译工作流，并点击 `Run workflow`（运行工作流）。
+4. 在 `profile` 中选择设备。默认是 `photonicat2`，也可选择 `m28c`。
 5. 等待编译完成后，在本次工作流的 `Artifacts`（构建产物）中下载固件。
 
 产物名称类似：
 
 ```text
-immortalwrt-<run_number>-m28c-<ref>
+immortalwrt-<run_number>-<profile>-master
 ```
 
 产物内容：
 
-- `targets/`：固件镜像、manifest、buildinfo、sha256sums 等文件。
+- `targets/rockchip/armv8/` 包含固件镜像、`profiles.json`、manifest、buildinfo 和 sha256sums。上传前核对设备 ID、板级兼容 ID、sysupgrade 镜像文件名和 SHA256。
+- `immortalwrt.commit` 记录本次构建实际检出的 ImmortalWrt 提交 SHA，步骤日志和 Actions 摘要会显示同一 SHA。
 - `config.build`：本次编译使用的最终 `.config`。
 - `packages/`：仅当运行工作流时启用 `upload_packages` 才会上传。
 
@@ -164,8 +170,7 @@ immortalwrt-<run_number>-m28c-<ref>
 
 | 参数 | 说明 |
 | --- | --- |
-| `immortalwrt_version` | 选择 ImmortalWrt 分支或标签，当前支持 `master` 和 `v25.12.0-rc2`，默认 `master` |
-| `profile` | 构建配置方案，目前只有 `m28c` |
+| `profile` | 选择 `photonicat2`（默认）或 `m28c` |
 | `custom_config_repo` | 可选私人 OpenWrt 配置仓库 URL；留空则只使用本地 `files` |
 | `custom_config_branch` | 私人配置仓库分支、标签或可拉取引用，默认 `main` |
 | `custom_config_required` | 私人配置仓库拉取失败时是否直接终止构建 |
@@ -195,11 +200,14 @@ immortalwrt-<run_number>-m28c-<ref>
 |   |-- usr/bin/
 |   `-- www/
 |-- local-packages/                # 本地 OpenWrt 软件包源码
-|-- patches/kernel/generic/        # 追加到上游源码的通用内核补丁
-|-- patches/kernel/rockchip/       # 追加到 Rockchip 平台的内核补丁
-|-- profiles/m28c/                 # M28C 构建 profile
-|   |-- packages.txt               # 默认内置软件包列表
-|   `-- target.config              # 目标平台和固件格式配置
+|-- patches/
+|   |-- common/                    # 通用补丁，包括 BBRv3
+|   |-- m28c/                      # M28C 专用补丁
+|   `-- photonicat2/               # 光影猫二代专用补丁目录
+|-- profiles/
+|   |-- common/                    # 共用构建选项与软件包
+|   |-- m28c/                      # M28C 目标与软件包
+|   `-- photonicat2/               # 光影猫二代目标与软件包
 |-- scripts/                       # 工作流调用的辅助脚本
 |-- .gitattributes
 |-- .gitignore
@@ -210,9 +218,9 @@ immortalwrt-<run_number>-m28c-<ref>
 
 保存 GitHub Actions 编译流程。
 
-- `build-immortalwrt.yml`：主工作流，也是唯一的实际构建实现。负责解析版本参数、释放磁盘空间、安装依赖、拉取 ImmortalWrt、恢复 `dl` 与 `ccache` 缓存、合并 feeds、准备软件包、应用补丁、注入 overlay、生成 `.config`、下载源码、编译固件并上传构建产物。
+- `build-immortalwrt.yml`：主工作流，也是唯一的实际构建实现。负责检查设备选项、释放磁盘空间、安装依赖、拉取 ImmortalWrt `master` 并记录提交 SHA、恢复 `dl` 与 `ccache` 缓存、合并 feeds、准备软件包、应用补丁、注入 overlay、生成 `.config`、下载源码、编译固件并上传构建产物。
 - `build-immortalwrt-with-private-config.yml`：兼容入口。它保留“支持私人配置仓库”的手动运行入口，但内部调用 `build-immortalwrt.yml`，避免维护两份构建步骤。
-- `validate.yml`：轻量校验工作流。负责 Bash 语法检查、ShellCheck、`/usr/bin` overlay 回归测试和 MT5700M 软件包切换校验，不执行完整固件编译。
+- `validate.yml`：轻量校验工作流。运行 Bash 语法检查、ShellCheck、`/usr/bin` overlay、双设备 MT5700M 配置、补丁隔离、镜像型号校验和 SmartDNS 更新测试。
 
 ### `configs/`
 
@@ -274,25 +282,21 @@ local-packages/<collection>/<package-name>/Makefile
 
 在顶层包目录或集合目录放置 `.disabled`，可阻止它被复制，并清理复用构建树中的同名旧副本。
 
-只有包源码存在还不够，仍需把包名写进 `profiles/m28c/packages.txt` 才会被编入固件。
+在 `profiles/common/packages.txt` 或所选设备的 `packages.txt` 中添加包名可将该包编入固件。
 
 ### `patches/`
 
-保存构建时追加到 ImmortalWrt 源码树的补丁。
+每次构建读取 `patches/common/` 和所选设备的补丁目录。两类补丁按各自的构建阶段生效。
 
-- `patches/kernel/generic/`：通用内核补丁目录。
-- `patches/kernel/rockchip/`：Rockchip 平台内核补丁目录。
-- 当前通用内核补丁：`999-usb-serial-option-add-mt5700-3466-3301.patch`，用于补充 MT5700 USB 串口识别。
-- 当前 Rockchip 平台补丁：`901-arm64-dts-rockchip-rk3528-m28c-use-kernel-pwm-fan-curve.patch`，用于调整 M28C 的内核 PWM 风扇曲线和 thermal cooling map。
-
-`scripts/stage-kernel-patches.sh` 会自动检测 rockchip 目标使用的 `KERNEL_PATCHVER`。通用补丁会复制到 `target/linux/generic/hack-<kernel-version>/`，目录不存在时回退到 `target/linux/generic/hack/`；Rockchip 平台补丁会作为 OpenWrt 源码树补丁直接用 `patch -p1 --forward` 应用。
+- `patches/common/openwrt/*.patch` 和 `patches/<profile>/openwrt/*.patch` 是直接作用于 ImmortalWrt 源码树的补丁。脚本按通用、设备的顺序在 `make defconfig` 前执行 `patch -p1`。M28C 风扇曲线补丁位于 `patches/m28c/openwrt/`。
+- `patches/common/bbrv3/` 保存通用 BBRv3 内核补丁。启用时，在 `make defconfig` 后选择与内核版本相符的补丁集，交由 ImmortalWrt 的内核准备流程应用。
+- `patches/photonicat2/` 当前只有目录说明。
 
 ### `profiles/`
 
-保存设备 profile。
-
-- `profiles/m28c/target.config`：M28C 目标平台、固件格式、rootfs 大小、ccache、eBPF / BTF 等基础构建配置。
-- `profiles/m28c/packages.txt`：默认内置软件包列表。每行可写一个或多个包名，包名前加 `-` 表示禁用。
+- `profiles/common/target.config` 设置共用平台、固件格式、rootfs 大小、ccache 和 eBPF/BTF 等构建选项。
+- `profiles/common/packages.txt` 设置共用软件包，包括 MT5700M 所需的串口、NCM/ECM 驱动、LuCI 管理、简体中文翻译和原生传输包。
+- `profiles/<profile>/target.config` 选择单一上游设备，`profiles/<profile>/packages.txt` 可追加或覆盖共用软件包。
 
 ### `scripts/`
 
@@ -301,20 +305,18 @@ local-packages/<collection>/<package-name>/Makefile
 - `common.sh`：公共函数，如日志、错误退出、路径检测。
 - `add-feeds.sh`：合并 `feeds/*.feeds` 和工作流的 `extra_feeds`，并跳过重复 feed。
 - `prepare-packages.sh`：克隆 `package-sources.conf` 中的单包源码，复制 `local-packages/` 中的本地包，并移除上游冲突包。
-- `stage-kernel-patches.sh`：把 `patches/kernel/generic/*.patch` 放入 ImmortalWrt 通用内核补丁目录，并直接应用 `patches/kernel/rockchip/*.patch` 中的 OpenWrt 源码树补丁。
+- `stage-kernel-patches.sh` 应用通用和所选设备的 ImmortalWrt 源码树补丁。
+- `stage-bbrv3-patches.sh` 放置所用内核版本对应的 BBRv3 补丁。
+- `validate-build.sh` 核对 `make defconfig` 后的设备和关键软件包，以及上传前的镜像型号和 SHA256。
 - `stage-overlay.sh`：把 `files/` 注入 ImmortalWrt 的 rootfs overlay，并特殊处理 `files/usr/bin/`。
 - `overlay-bin-common.sh`：`stage-overlay.sh` 和 `fetch-custom-config.sh` 共享的 `/usr/bin` 二进制、脚本和压缩包识别逻辑。
-- `generate-config.sh`：合并 `target.config`、`packages.txt`、`configs/custom.config`、`extra_packages` 和 `extra_config`，生成最终 `.config`。
+- `generate-config.sh` 按通用配置、设备配置、`extra_packages`、`configs/custom.config`、`extra_config` 的顺序合并，后面的配置可覆盖前面的同名项。
 
 ## 修改软件包
 
-长期固定的软件包建议写入：
+两款设备共用的软件包写入 `profiles/common/packages.txt`。设备专用的软件包写入 `profiles/<profile>/packages.txt`。
 
-```text
-profiles/m28c/packages.txt
-```
-
-常见写法：
+下面是三个可用的写法。
 
 ```text
 luci-app-example
@@ -381,21 +383,19 @@ feeds/package-sources.conf
 - `mosdns`：`https://github.com/sbwml/luci-app-mosdns.git`
 - `v2ray-geodata`：`https://github.com/sbwml/v2ray-geodata.git`
 - `momo`：`https://github.com/nikkinikki-org/OpenWrt-momo.git`
-- `mt5700m`：从 `https://github.com/V1V112/luci-app-mt5700m.git` 的 `main` 分支提取 `luci-app-mt5700m/`，复制到 `package/custom/luci-app-mt5700m/`（当前应用版本 `3.0.3-r1`）。
-- `mt5700m-transport`：复用同一仓库和分支，提取 `mt5700m-transport/`，复制到 `package/custom/mt5700m-transport/`（当前原生传输包版本 `1.0.1-r1`）。
+- `mt5700m`：从 `https://github.com/V1V112/luci-app-mt5700m.git` 的 `main` 分支提取 `luci-app-mt5700m/`，复制到 `package/custom/luci-app-mt5700m/`。
+- `mt5700m-transport`：复用同一仓库和分支，提取 `mt5700m-transport/`，复制到 `package/custom/mt5700m-transport/`。
 
 ## 本地调试参考
 
 GitHub Actions 中的主要构建步骤等价于：
 
 ```bash
-git clone https://github.com/immortalwrt/immortalwrt.git immortalwrt
-cd immortalwrt
-git checkout <ref>
-cd ..
-
-export OPENWRT_DIR="$PWD/immortalwrt"
+profile=photonicat2 # 也可选 m28c
 export PROJECT_DIR="$PWD"
+export OPENWRT_DIR="$PROJECT_DIR/workdir/immortalwrt-$profile"
+git clone --depth=1 --single-branch --branch master https://github.com/immortalwrt/immortalwrt.git "$OPENWRT_DIR"
+git -C "$OPENWRT_DIR" rev-parse HEAD
 
 chmod +x scripts/*.sh
 scripts/add-feeds.sh "$OPENWRT_DIR"
@@ -406,29 +406,29 @@ cd "$PROJECT_DIR"
 
 scripts/prepare-packages.sh "$OPENWRT_DIR"
 scripts/apply-compile-optimizations.sh "$OPENWRT_DIR"
-scripts/stage-bbrv3-patches.sh "$OPENWRT_DIR" # 可选；对应工作流的 enable_bbrv3=true
-scripts/stage-kernel-patches.sh "$OPENWRT_DIR"
-scripts/prepare-overlay.sh "$OPENWRT_DIR"    # 如未设置 CUSTOM_CONFIG_REPO_URL，则等价于本地 overlay
-scripts/generate-config.sh "$OPENWRT_DIR" "profiles/m28c"
+scripts/stage-kernel-patches.sh "$OPENWRT_DIR" "$profile"
+scripts/prepare-overlay.sh "$OPENWRT_DIR"
+scripts/generate-config.sh "$OPENWRT_DIR" "profiles/$profile"
+make -C "$OPENWRT_DIR" defconfig
+scripts/validate-build.sh config "$OPENWRT_DIR" "$profile"
+scripts/stage-bbrv3-patches.sh "$OPENWRT_DIR" # 对应工作流的 enable_bbrv3=true
 
-cd "$OPENWRT_DIR"
-make defconfig
-make download -j"$(nproc)"
-make -j"$(nproc)"
+make -C "$OPENWRT_DIR" download -j"$(nproc)"
+make -C "$OPENWRT_DIR" -j"$(nproc)"
+scripts/validate-build.sh images "$OPENWRT_DIR" "$profile"
 ```
 
 ## 常见维护入口
 
-- 修改默认软件包：编辑 `profiles/m28c/packages.txt`。
-- 修改目标平台或固件格式：编辑 `profiles/m28c/target.config`。
+- 默认软件包维护在 `profiles/common/packages.txt` 及各设备的 `packages.txt`。
+- 固件格式维护在 `profiles/common/target.config`，设备选择维护在 `profiles/<profile>/target.config`。
 - 添加个人 feed：编辑 `feeds/custom.feeds`。
 - 添加单包源码仓库：编辑 `feeds/package-sources.conf`。
 - 添加本地 OpenWrt 包：放入 `local-packages/`。
 - 覆盖系统配置文件：放入 `files/etc/`。
 - 添加可执行文件：放入 `files/usr/bin/`。
 - 添加 Web 静态资源：放入 `files/www/`。
-- 添加通用内核补丁：放入 `patches/kernel/generic/`。
-- 添加 Rockchip 平台内核补丁：放入 `patches/kernel/rockchip/`。
+- 通用源码树补丁放在 `patches/common/openwrt/`，设备专用源码树补丁放在 `patches/<profile>/openwrt/`。
 - 追加原始 Kconfig：编辑 `configs/custom.config`。
 
 ## 参考项目

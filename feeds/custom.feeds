@@ -15,7 +15,7 @@
 #
 # 注意：
 # - 这里只是提供源码 feed，不代表软件包一定会内置进固件。
-# - 是否内置由 profiles/<profile>/packages.txt 里的包名决定。
+# - 是否内置由 profiles/common/packages.txt、设备软件包列表与用户覆盖决定。
 # - 也可以在 GitHub Actions 的 extra_feeds 输入框临时追加 feed。
 # - scripts/add-feeds.sh 会按 feed 名称和仓库 URL 跳过重复项。
 #

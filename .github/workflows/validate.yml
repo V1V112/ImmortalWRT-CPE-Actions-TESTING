@@ -9,6 +9,7 @@ on:
       - "tests/**"
       - "feeds/**"
       - "profiles/**"
+      - "patches/**"
       - "configs/**"
       - "local-packages/**"
   pull_request:
@@ -18,6 +19,7 @@ on:
       - "tests/**"
       - "feeds/**"
       - "profiles/**"
+      - "patches/**"
       - "configs/**"
       - "local-packages/**"
 
@@ -37,7 +39,7 @@ jobs:
       - name: 安装校验依赖
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck file tar gzip git rsync
+          sudo apt-get install -y shellcheck file tar gzip git rsync jq patch
 
       - name: Bash 语法检查
         run: |
@@ -53,9 +55,13 @@ jobs:
         run: |
           bash tests/test-usr-bin.sh
 
-      - name: MT5700M 软件包切换校验
+      - name: 双设备 MT5700M 软件包与配置校验
         run: |
           bash tests/test-mt5700m-selection.sh
+
+      - name: 设备补丁与镜像校验回归测试
+        run: |
+          bash tests/test-device-build.sh
 
       - name: SmartDNS 预编译包 latest 与分页更新校验
         run: |

@@ -1,23 +1,15 @@
-name: 编译 ImmortalWrt M28C 固件（支持私人配置仓库）
+name: 编译 ImmortalWrt 固件（支持私人配置仓库）
 
 on:
   workflow_dispatch:
     inputs:
-      immortalwrt_version:
-        description: "选择 ImmortalWrt 版本"
-        required: true
-        default: "master"
-        type: choice
-        options:
-          - master
-          - v25.12.0-rc2
-
       profile:
-        description: "编译配置方案"
+        description: "选择本次构建的设备"
         required: true
-        default: "m28c"
+        default: "photonicat2"
         type: choice
         options:
+          - photonicat2
           - m28c
 
       custom_config_repo:
@@ -78,7 +70,6 @@ jobs:
   build:
     uses: ./.github/workflows/build-immortalwrt.yml
     with:
-      immortalwrt_version: ${{ inputs.immortalwrt_version }}
       profile: ${{ inputs.profile }}
       custom_config_repo: ${{ inputs.custom_config_repo }}
       custom_config_branch: ${{ inputs.custom_config_branch }}

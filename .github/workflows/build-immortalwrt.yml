@@ -1,23 +1,15 @@
-name: 编译 ImmortalWrt M28C 固件
+name: 编译 ImmortalWrt 固件
 
 on:
   workflow_dispatch:
     inputs:
-      immortalwrt_version:
-        description: "选择 ImmortalWrt 版本"
-        required: true
-        default: "master"
-        type: choice
-        options:
-          - master
-          - v25.12.0-rc2
-
       profile:
-        description: "编译配置方案"
+        description: "选择本次构建的设备"
         required: true
-        default: "m28c"
+        default: "photonicat2"
         type: choice
         options:
+          - photonicat2
           - m28c
 
       custom_config_repo:
@@ -73,14 +65,10 @@ on:
 
   workflow_call:
     inputs:
-      immortalwrt_version:
-        required: false
-        type: string
-        default: "master"
       profile:
         required: false
         type: string
-        default: "m28c"
+        default: "photonicat2"
       custom_config_repo:
         required: false
         type: string
@@ -128,11 +116,12 @@ env:
   REPO_URL: https://github.com/immortalwrt/immortalwrt.git
   OPENWRT_DIR: ${{ github.workspace }}/workdir/immortalwrt
   PROJECT_DIR: ${{ github.workspace }}
+  BUILD_PROFILE: ${{ inputs.profile }}
   TZ: Asia/Shanghai
 
 jobs:
   build:
-    name: 编译 ${{ inputs.profile }} / ${{ inputs.immortalwrt_version }}
+    name: 编译 ${{ inputs.profile }} / master
     runs-on: ubuntu-24.04
     timeout-minutes: 360
 
@@ -140,30 +129,10 @@ jobs:
       - name: 拉取当前项目仓库
         uses: actions/checkout@v4
 
-      - name: 解析 ImmortalWrt 版本
-        id: resolve_ref
-        env:
-          IMMORTALWRT_VERSION: ${{ inputs.immortalwrt_version }}
+      - name: 检查设备选项
         run: |
-          set -eu
-
-          case "$IMMORTALWRT_VERSION" in
-            master|v25.12.0-rc2)
-              ref="$IMMORTALWRT_VERSION"
-              ;;
-            *)
-              echo "错误：不支持的 ImmortalWrt 版本：$IMMORTALWRT_VERSION"
-              echo "当前只支持 master 和 v25.12.0-rc2。"
-              exit 1
-              ;;
-          esac
-
-          safe_ref="${ref//\//-}"
-
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-          echo "safe_ref=$safe_ref" >> "$GITHUB_OUTPUT"
-
-          echo "当前选择的 ImmortalWrt 版本：$ref"
+          source scripts/common.sh
+          profile_device "$BUILD_PROFILE"
 
       - name: 释放磁盘空间
         run: |
@@ -180,35 +149,38 @@ jobs:
             python3-pyelftools rsync swig unzip zlib1g-dev file wget curl ccache \
             libelf-dev dwarves zstd zip tar xz-utils jq
 
-      - name: 拉取 ImmortalWrt 源码
-        env:
-          IMMORTALWRT_REF: ${{ steps.resolve_ref.outputs.ref }}
+      - name: 拉取 ImmortalWrt master
+        id: upstream
         run: |
+          set -euo pipefail
           mkdir -p "$(dirname "$OPENWRT_DIR")"
           git init "$OPENWRT_DIR"
           cd "$OPENWRT_DIR"
           git remote add origin "$REPO_URL"
-          git fetch --depth=1 origin "$IMMORTALWRT_REF"
+          git fetch --depth=1 origin refs/heads/master
           git checkout --detach FETCH_HEAD
-          git log --oneline -1
+          sha="$(git rev-parse HEAD)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "ImmortalWrt master: $sha"
+          printf '## ImmortalWrt master\n\n- 提交 SHA：%s\n' "$sha" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 恢复源码下载缓存
         uses: actions/cache@v4
         with:
           path: ${{ env.OPENWRT_DIR }}/dl
-          key: immortalwrt-dl-${{ steps.resolve_ref.outputs.safe_ref }}-${{ hashFiles('feeds/*.feeds', 'feeds/package-sources.conf') }}
+          key: immortalwrt-dl-master-${{ hashFiles('feeds/*.feeds', 'feeds/package-sources.conf') }}
           restore-keys: |
-            immortalwrt-dl-${{ steps.resolve_ref.outputs.safe_ref }}-
+            immortalwrt-dl-master-
             immortalwrt-dl-
 
       - name: 恢复 ccache 缓存
         uses: actions/cache@v4
         with:
           path: ${{ env.OPENWRT_DIR }}/.ccache
-          key: immortalwrt-ccache-${{ steps.resolve_ref.outputs.safe_ref }}-${{ inputs.profile }}-${{ hashFiles('profiles/**', 'configs/**', 'feeds/**', 'scripts/**', 'patches/**', 'local-packages/**', 'files/**') }}
+          key: immortalwrt-ccache-master-${{ inputs.profile }}-${{ hashFiles('profiles/**', 'configs/**', 'feeds/**', 'scripts/**', 'patches/**', 'local-packages/**', 'files/**') }}
           restore-keys: |
-            immortalwrt-ccache-${{ steps.resolve_ref.outputs.safe_ref }}-${{ inputs.profile }}-
-            immortalwrt-ccache-${{ steps.resolve_ref.outputs.safe_ref }}-
+            immortalwrt-ccache-master-${{ inputs.profile }}-
+            immortalwrt-ccache-master-
 
       - name: 准备 feeds 和自定义软件包
         env:
@@ -224,27 +196,8 @@ jobs:
           scripts/prepare-packages.sh "$OPENWRT_DIR"
           scripts/apply-compile-optimizations.sh "$OPENWRT_DIR"
 
-      - name: 应用内核补丁
-        run: |
-          if [ "${{ inputs.enable_bbrv3 }}" = "true" ]; then
-            scripts/stage-bbrv3-patches.sh "$OPENWRT_DIR"
-          else
-            echo "已禁用内置 BBRv3 补丁，将使用 ImmortalWrt 默认 BBR v1。"
-          fi
-          scripts/stage-kernel-patches.sh "$OPENWRT_DIR"
-
-      - name: 显示应用补丁后的 BBR 版本
-        run: |
-          export BBR_VERSION_PHASE="应用补丁后的 BBR 版本"
-          if [ "${{ inputs.enable_bbrv3 }}" = "true" ]; then
-            export BBR_VERSION_SOURCE_MODE="patch"
-          else
-            export BBR_VERSION_SOURCE_MODE="auto"
-            export BBR_VERSION_FALLBACK="1"
-            export BBR_VERSION_FALLBACK_SOURCE="ImmortalWrt 默认 tcp_bbr.c（BBR v1；已禁用内置 BBRv3 补丁）"
-          fi
-          export BBR_VERSION_RECORD_FILE="$OPENWRT_DIR/.bbr-version.before"
-          scripts/show-bbr-version.sh "$OPENWRT_DIR"
+      - name: 应用通用和所选设备的源码树补丁
+        run: scripts/stage-kernel-patches.sh "$OPENWRT_DIR" "$BUILD_PROFILE"
 
       - name: 放置自定义 overlay 文件
         env:
@@ -261,48 +214,26 @@ jobs:
           EXTRA_PACKAGES: ${{ inputs.extra_packages }}
           EXTRA_CONFIG: ${{ inputs.extra_config }}
         run: |
-          scripts/generate-config.sh "$OPENWRT_DIR" "profiles/${{ inputs.profile }}"
-          cd "$OPENWRT_DIR"
-          make defconfig
-          grep -E 'CONFIG_TARGET_rockchip|CONFIG_TARGET_PROFILE|CONFIG_TARGET_ROOTFS|CONFIG_TARGET_IMAGES_GZIP|CONFIG_LUCI_LANG_zh_Hans|CONFIG_KERNEL_(DEBUG_INFO|DEBUG_INFO_BTF|BPF_EVENTS|CGROUPS|CGROUP_BPF|XDP_SOCKETS)|CONFIG_PACKAGE_(luci|luci-base|luci-i18n-base-zh-cn|momo|luci-app-momo|luci-theme-argon|luci-app-argon-config|ttyd|luci-app-ttyd|luci-app-mt5700m|luci-i18n-mt5700m-zh-cn|mt5700m-transport|ubus-at-daemon|sms-tool_q|qmodem|luci-app-qmodem-next|at-webserver|luci-app-at-webserver|luci-i18n-at-webserver-zh-cn|bpftool|kmod-tcp-bbr|kmod-sched|kmod-nft-tproxy|kmod-usb-serial-option|kmod-hwmon-pwmfan|luci-app-cpufreq|luci-i18n-cpufreq-zh-cn)' .config || true
-          for package in \
-            luci-app-mt5700m \
-            luci-i18n-mt5700m-zh-cn \
-            mt5700m-transport; do
-            if ! grep -qx "CONFIG_PACKAGE_${package}=y" .config; then
-              echo "错误：make defconfig 后未启用 ${package}。"
-              exit 1
-            fi
-          done
-          for package in \
-            ubus-at-daemon \
-            sms-tool_q \
-            qmodem \
-            luci-app-qmodem \
-            luci-app-qmodem-next \
-            luci-i18n-qmodem-next-zh-cn \
-            sms-forwarder-next \
-            modem_scan \
-            tom_modem \
-            qmodem_monitor \
-            at-webserver \
-            luci-app-at-webserver \
-            luci-i18n-at-webserver-zh-cn; do
-            if grep -Eq "^CONFIG_PACKAGE_${package}=(y|m)$" .config; then
-              echo "错误：已禁用的旧组件 ${package} 仍被选中。"
-              exit 1
-            fi
-          done
-          if ! grep -qx 'CONFIG_LUCI_LANG_zh_Hans=y' .config; then
-            echo "错误：make defconfig 后未启用 CONFIG_LUCI_LANG_zh_Hans。"
-            echo "在 master 分支中，LuCI 翻译包通过该语言选项隐藏选择。"
-            exit 1
+          scripts/generate-config.sh "$OPENWRT_DIR" "profiles/$BUILD_PROFILE"
+          make -C "$OPENWRT_DIR" defconfig
+          scripts/validate-build.sh config "$OPENWRT_DIR" "$BUILD_PROFILE"
+
+      - name: 放置 BBRv3 内核补丁
+        if: inputs.enable_bbrv3
+        run: scripts/stage-bbrv3-patches.sh "$OPENWRT_DIR"
+
+      - name: 显示应用补丁后的 BBR 版本
+        run: |
+          export BBR_VERSION_PHASE="应用补丁后的 BBR 版本"
+          if [ "${{ inputs.enable_bbrv3 }}" = "true" ]; then
+            export BBR_VERSION_SOURCE_MODE="patch"
+          else
+            export BBR_VERSION_SOURCE_MODE="auto"
+            export BBR_VERSION_FALLBACK="1"
+            export BBR_VERSION_FALLBACK_SOURCE="ImmortalWrt 默认 tcp_bbr.c（BBR v1；已禁用内置 BBRv3 补丁）"
           fi
-          if ! grep -qx 'CONFIG_PACKAGE_luci-i18n-base-zh-cn=y' .config; then
-            echo "错误：启用 CONFIG_LUCI_LANG_zh_Hans 后仍未选中 luci-i18n-base-zh-cn。"
-            echo "请检查 LuCI feed 是否安装正确，或 master 分支是否调整了基础翻译包。"
-            exit 1
-          fi
+          export BBR_VERSION_RECORD_FILE="$OPENWRT_DIR/.bbr-version.before"
+          scripts/show-bbr-version.sh "$OPENWRT_DIR"
 
       - name: 下载编译所需源码包
         run: |
@@ -333,25 +264,28 @@ jobs:
           export BBR_VERSION_EXPECT_FILE="$OPENWRT_DIR/.bbr-version.before"
           scripts/show-bbr-version.sh "$OPENWRT_DIR"
 
+      - name: 核对镜像型号与校验和
+        run: scripts/validate-build.sh images "$OPENWRT_DIR" "$BUILD_PROFILE"
+
       - name: 收集固件产物
         env:
-          IMMORTALWRT_REF: ${{ steps.resolve_ref.outputs.ref }}
-          SAFE_REF: ${{ steps.resolve_ref.outputs.safe_ref }}
+          UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
         run: |
-          out="$PROJECT_DIR/artifacts/immortalwrt-${SAFE_REF}-${{ inputs.profile }}"
-          mkdir -p "$out/targets"
+          out="$PROJECT_DIR/artifacts/immortalwrt-master-$BUILD_PROFILE"
+          mkdir -p "$out/targets/rockchip/armv8"
+          printf '%s\n' "$UPSTREAM_SHA" > "$out/immortalwrt.commit"
           cp "$OPENWRT_DIR/.config" "$out/config.build"
-          rsync -a "$OPENWRT_DIR/bin/targets/" "$out/targets/"
+          rsync -a "$OPENWRT_DIR/bin/targets/rockchip/armv8/" "$out/targets/rockchip/armv8/"
           if [ "${{ inputs.upload_packages }}" = "true" ] && [ -d "$OPENWRT_DIR/bin/packages" ]; then
             mkdir -p "$out/packages"
             rsync -a "$OPENWRT_DIR/bin/packages/" "$out/packages/"
           fi
-          find "$out" -type f \( -name "*.buildinfo" -o -name "*.manifest" -o -name "sha256sums" -o -name "*.json" \) | sort || true
+          find "$out" -type f \( -name "*.buildinfo" -o -name "*.manifest" -o -name "sha256sums" -o -name "*.json" \) | sort
 
       - name: 上传固件
         uses: actions/upload-artifact@v4
         with:
-          name: immortalwrt-${{ github.run_number }}-${{ inputs.profile }}-${{ steps.resolve_ref.outputs.safe_ref }}
+          name: immortalwrt-${{ github.run_number }}-${{ inputs.profile }}-master
           path: artifacts/
           if-no-files-found: error
           retention-days: 14
