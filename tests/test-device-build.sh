@@ -30,7 +30,8 @@ for profile in m28c photonicat2; do
     fi
   done
 
-  bash "$PROJECT_DIR/scripts/stage-kernel-patches.sh" "$openwrt" "$profile"
+  # This fixture contains only the board DTS. Check the optional WiFi patch separately.
+  ENABLE_WIFI_INIT_FIX=false bash "$PROJECT_DIR/scripts/stage-kernel-patches.sh" "$openwrt" "$profile"
   if [ "$profile" = m28c ]; then
     grep -Fq 'cooling-levels = <0 90 120 150 180 205 230 245 255>;' "$dts" ||
       die "M28C 风扇补丁未生效"
@@ -81,6 +82,42 @@ for profile in m28c photonicat2; do
   if bash "$PROJECT_DIR/scripts/validate-build.sh" images "$openwrt" "$profile" > /dev/null 2>&1; then
     die "$profile 的镜像校验和不符时应失败"
   fi
+done
+
+# A source-tree marker makes the patch selection observable for a clean checkout.
+stage_kernel_patches="$PROJECT_DIR/scripts/stage-kernel-patches.sh"
+wifi_fixture_project="$tmp/wifi-project"
+wifi_fixture_patches="$wifi_fixture_project/patches/photonicat2/wifi-init/openwrt"
+mkdir -p "$wifi_fixture_patches"
+cat > "$wifi_fixture_patches/950-wifi-init.patch" <<'PATCH'
+--- /dev/null
++++ b/wifi-init-test
+@@ -0,0 +1 @@
++enabled
+PATCH
+
+for mode in default true false other-device; do
+  wifi_source="$tmp/wifi-$mode"
+  mkdir -p "$wifi_source"
+  case "$mode" in
+    default)
+      PROJECT_DIR="$wifi_fixture_project" env -u ENABLE_WIFI_INIT_FIX \
+        bash "$stage_kernel_patches" "$wifi_source" photonicat2
+      ;;
+    other-device)
+      PROJECT_DIR="$wifi_fixture_project" ENABLE_WIFI_INIT_FIX=true \
+        bash "$stage_kernel_patches" "$wifi_source" m28c
+      ;;
+    *)
+      PROJECT_DIR="$wifi_fixture_project" ENABLE_WIFI_INIT_FIX="$mode" \
+        bash "$stage_kernel_patches" "$wifi_source" photonicat2
+      ;;
+  esac
+
+  case "$mode" in
+    default|true) grep -Fxq enabled "$wifi_source/wifi-init-test" || die "WiFi 修复未应用：$mode" ;;
+    *) [ ! -e "$wifi_source/wifi-init-test" ] || die "WiFi 修复被意外应用：$mode" ;;
+  esac
 done
 
 printf 'KERNEL_TESTING_PATCHVER := 6.12\n' >> "$openwrt/target/linux/rockchip/Makefile"

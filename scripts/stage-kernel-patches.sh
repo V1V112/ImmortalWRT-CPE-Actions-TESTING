@@ -17,7 +17,12 @@ profile_device "$PROFILE" > /dev/null
 PROJECT_DIR="${PROJECT_DIR:-$(project_dir)}"
 export LC_ALL=C
 
-for scope in common "$PROFILE"; do
+patch_scopes=(common "$PROFILE")
+if [ "$PROFILE" = photonicat2 ] && [ "${ENABLE_WIFI_INIT_FIX:-true}" = true ]; then
+  patch_scopes+=(photonicat2/wifi-init)
+fi
+
+for scope in "${patch_scopes[@]}"; do
   for patch_file in "$PROJECT_DIR/patches/$scope/openwrt/"*.patch; do
     [ -f "$patch_file" ] || continue
     log "正在应用 OpenWrt 源码树补丁: ${patch_file#"$PROJECT_DIR"/}"

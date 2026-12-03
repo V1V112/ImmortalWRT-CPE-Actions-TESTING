@@ -179,6 +179,7 @@ immortalwrt-<run_number>-<profile>-master
 | `extra_config` | 临时追加原始 Kconfig 配置行 |
 | `upload_packages` | 是否额外上传 `bin/packages` |
 | `verbose_fallback` | 编译失败后是否用 `make -j1 V=s` 重新输出详细日志 |
+| `enable_wifi_init_fix` | 修复光影猫二代 WiFi 初始化，默认启用。优先在 MT7922 创建单个 5 GHz 热点，缺卡时回退到 AIC8800，默认国家代码为 AU |
 | `enable_bbrv3` | 是否启用本仓库内置 BBRv3 补丁；禁用时使用 ImmortalWrt 默认 BBR v1 |
 
 ## 仓库结构
@@ -290,7 +291,7 @@ local-packages/<collection>/<package-name>/Makefile
 
 - `patches/common/openwrt/*.patch` 和 `patches/<profile>/openwrt/*.patch` 是直接作用于 ImmortalWrt 源码树的补丁。脚本按通用、设备的顺序在 `make defconfig` 前执行 `patch -p1`。M28C 风扇曲线补丁位于 `patches/m28c/openwrt/`。
 - `patches/common/bbrv3/` 保存通用 BBRv3 内核补丁。启用时，在 `make defconfig` 后选择与内核版本相符的补丁集，交由 ImmortalWrt 的内核准备流程应用。
-- `patches/photonicat2/` 当前只有目录说明。
+- `patches/photonicat2/wifi-init/openwrt/` 保存可选的光影猫二代 WiFi 初始化补丁。
 
 ### `profiles/`
 
@@ -406,7 +407,7 @@ cd "$PROJECT_DIR"
 
 scripts/prepare-packages.sh "$OPENWRT_DIR"
 scripts/apply-compile-optimizations.sh "$OPENWRT_DIR"
-scripts/stage-kernel-patches.sh "$OPENWRT_DIR" "$profile"
+ENABLE_WIFI_INIT_FIX=true scripts/stage-kernel-patches.sh "$OPENWRT_DIR" "$profile"
 scripts/prepare-overlay.sh "$OPENWRT_DIR"
 scripts/generate-config.sh "$OPENWRT_DIR" "profiles/$profile"
 make -C "$OPENWRT_DIR" defconfig

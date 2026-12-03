@@ -57,6 +57,12 @@ on:
         default: true
         type: boolean
 
+      enable_wifi_init_fix:
+        description: "修复 WiFi 初始化问题（仅光影猫二代）"
+        required: true
+        default: true
+        type: boolean
+
       enable_bbrv3:
         description: "启用内置 BBRv3 补丁；禁用则使用 ImmortalWrt 默认的 BBR v1"
         required: true
@@ -98,6 +104,10 @@ on:
         type: boolean
         default: false
       verbose_fallback:
+        required: false
+        type: boolean
+        default: true
+      enable_wifi_init_fix:
         required: false
         type: boolean
         default: true
@@ -197,6 +207,8 @@ jobs:
           scripts/apply-compile-optimizations.sh "$OPENWRT_DIR"
 
       - name: 应用通用和所选设备的源码树补丁
+        env:
+          ENABLE_WIFI_INIT_FIX: ${{ inputs.enable_wifi_init_fix }}
         run: scripts/stage-kernel-patches.sh "$OPENWRT_DIR" "$BUILD_PROFILE"
 
       - name: 放置自定义 overlay 文件

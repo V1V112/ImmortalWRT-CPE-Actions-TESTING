@@ -1,0 +1,506 @@
+diff --git a/package/network/config/wifi-scripts/Makefile b/package/network/config/wifi-scripts/Makefile
+index e3e1b88..900cd5f 100644
+--- a/package/network/config/wifi-scripts/Makefile
++++ b/package/network/config/wifi-scripts/Makefile
+@@ -20,7 +20,7 @@ include $(INCLUDE_DIR)/package.mk
+ define Package/wifi-scripts
+   SECTION:=utils
+   CATEGORY:=Base system
+-  DEPENDS:=+netifd +ucode +ucode-mod-nl80211 +ucode-mod-rtnl +ucode-mod-ubus +ucode-mod-uci +ucode-mod-digest
++  DEPENDS:=+netifd +ucode +ucode-mod-nl80211 +ucode-mod-rtnl +ucode-mod-ubus +ucode-mod-uci +ucode-mod-digest +flock
+   TITLE:=Wi-Fi configuration scripts
+   PKGARCH:=all
+ endef
+diff --git a/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh b/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh
+index 506be9f..bbb909e 100644
+--- a/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh
++++ b/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh
+@@ -8,7 +8,7 @@ import * as supplicant from 'wifi.supplicant';
+ import * as hostapd from 'wifi.hostapd';
+ import * as netifd from 'wifi.netifd';
+ import * as iface from 'wifi.iface';
+-import { find_phy } from 'wifi.utils';
++import { find_phy, wireless_country } from 'wifi.utils';
+ import * as nl80211 from 'nl80211';
+ import * as fs from 'fs';
+ 
+@@ -70,10 +70,9 @@ function setup_phy(phy, config, data) {
+ 	config.channel = +config.channel;
+ 	config.frequency = get_channel_frequency(config.band, config.channel);
+ 
+-	if (config.country_code) {
+-		log(`Setting country code to ${config.country_code}`);
+-		system(`iw reg set ${config.country_code}`);
+-	}
++	config.country_code = wireless_country();
++	log(`Setting country code to ${config.country_code}`);
++	system(["iw", "reg", "set", config.country_code]);
+ 
+ 	set_default(config, 'rxantenna', 0xffffffff);
+ 	set_default(config, 'txantenna', 0xffffffff);
+diff --git a/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc b/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
+index 5d53e95..f1ba492 100644
+--- a/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
++++ b/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
+@@ -5,6 +5,7 @@ import {
+ 	wiphy_info, wiphy_band
+ } from 'wifi.common';
+ import { validate } from 'wifi.validate';
++import { country_code, wireless_country } from 'wifi.utils';
+ import * as netifd from 'wifi.netifd';
+ import * as iface from 'wifi.iface';
+ import * as nl80211 from 'nl80211';
+@@ -67,15 +68,7 @@ function device_log_append(config) {
+ 
+ /* setup country code */
+ function device_country_code(config) {
+-	let status = global.ubus.call('network.wireless', 'status');
+-	for (let name, radio in status) {
+-		if (!radio.config.country)
+-			continue;
+-		config.country_code = radio.config.country;
+-	}
+-
+-	if (!exists(config, 'country_code'))
+-		return;
++	config.country_code = country_code(config.country_code) ?? wireless_country();
+ 
+ 	if (config.hw_mode != 'a')
+ 		delete config.ieee80211h;
+diff --git a/package/network/config/wifi-scripts/files/etc/hotplug.d/ieee80211/10-wifi-detect b/package/network/config/wifi-scripts/files/etc/hotplug.d/ieee80211/10-wifi-detect
+index a9d5f70..1dce2ec 100644
+--- a/package/network/config/wifi-scripts/files/etc/hotplug.d/ieee80211/10-wifi-detect
++++ b/package/network/config/wifi-scripts/files/etc/hotplug.d/ieee80211/10-wifi-detect
+@@ -1,6 +1,6 @@
+ #!/bin/sh
+ 
+-[ "${ACTION}" = "add" ] && [ -f /etc/board.json ] && {
+-	/sbin/wifi config
++[ "${ACTION}" = "add" ] && {
++	/sbin/wifi config reload
+ 	ubus call network.wireless retry
+ }
+diff --git a/package/network/config/wifi-scripts/files/lib/netifd/wireless/mac80211.sh b/package/network/config/wifi-scripts/files/lib/netifd/wireless/mac80211.sh
+index 0415a65..4de0e72 100644
+--- a/package/network/config/wifi-scripts/files/lib/netifd/wireless/mac80211.sh
++++ b/package/network/config/wifi-scripts/files/lib/netifd/wireless/mac80211.sh
+@@ -1196,6 +1196,7 @@ drv_mac80211_setup() {
+ 	# convert channel to frequency
+ 	[ "$auto_channel" -gt 0 ] || freq="$(get_freq "$phy" "$channel" "$band")"
+ 
++	country="$(ucode -e 'import { wireless_country } from "wifi.utils"; print(wireless_country());')" || return 1
+ 	[ -n "$country" ] && {
+ 		iw reg get | grep -q "^country $country:" || {
+ 			iw reg set "$country"
+diff --git a/package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc b/package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc
+index 78f1187..3e20161 100644
+--- a/package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc
++++ b/package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc
+@@ -1,149 +1,199 @@
+ #!/usr/bin/env ucode
+ import { readfile } from "fs";
++import { sha256 } from "digest";
+ import * as uci from 'uci';
+-import { board_wlan } from 'wifi.utils';
++import { board_wlan, country_code, wireless_country } from 'wifi.utils';
+ 
+-const bands_order = [ "60G", "6G", "5G", "2G" ];
++const bands_order = [ "5G", "2G", "60G" ];
+ const htmode_order = [ "EHT", "HE", "VHT", "HT" ];
++const default_ap = "photonicat2_default";
++const defaults_state = "photonicat2_defaults";
+ 
+ let wlan = board_wlan();
+ if (!wlan)
+ 	exit(0);
+ 
+-function provision_country_get() {
+-	let provision;
++let config = uci.cursor().get_all("wireless") ?? {};
++const country = wireless_country(config);
++const current_ap_radio = config[default_ap]?.device;
++
++// Follow hardware changes only while the entire generated configuration is
++// untouched. Existing user configurations have no matching defaults state.
++function config_signature() {
++	let sections = [];
++	for (let name in sort(keys(config))) {
++		if (name == defaults_state)
++			continue;
+ 
+-	try {
+-		provision = import("provision");
+-	} catch (e) {
+-		return;
++		let section = config[name];
++		let options = [];
++		for (let key in sort(keys(section)))
++			if (key == ".type" || substr(key, 0, 1) != ".")
++				push(options, [ key, section[key] ]);
++		push(sections, [ name, options ]);
+ 	}
+-
+-	let ctx = provision.open();
+-	if (!ctx)
+-		return;
+-
+-	ctx.init();
+-
+-	return ctx.get("wireless.country");
++	return sha256(sprintf("%J", sections));
+ }
+ 
+-let provision_country = provision_country_get();
+-
++const state = config[defaults_state];
++const manage_ap = !length(config) ||
++	(state?.[".type"] == "wifi-defaults" && state.signature == config_signature());
++let default_radio;
++let default_priority = 0;
+ let idx = 0;
+ let commit;
+ 
+-let config = uci.cursor().get_all("wireless") ?? {};
++function set_option(name, key, value) {
++	value = "" + value;
++	if (value == "") {
++		if (!exists(config[name], key))
++			return;
++		delete config[name][key];
++		print(`delete wireless.${name}.${key}\n`);
++	} else {
++		config[name][key] = value;
++		let quoted = replace(value, /'/g, "'\\''");
++		print(`set wireless.${name}.${key}='${quoted}'\n`);
++	}
++	commit = true;
++}
++
++function set_section(name, section_type, options) {
++	config[name] ??= {};
++	config[name][".type"] = section_type;
++	print(`set wireless.${name}=${section_type}\n`);
++	for (let key, value in options)
++		set_option(name, key, value);
++}
+ 
+-function radio_exists(path, macaddr, phy, radio) {
++function configured_radio(path, macaddr, phy, radio) {
+ 	for (let name, s in config) {
+ 		if (s[".type"] != "wifi-device")
+ 			continue;
+ 		if (radio != null && int(s.radio) != radio)
+ 			continue;
+-		if (s.macaddr && lc(s.macaddr) == lc(macaddr))
+-			return true;
++		if (macaddr && s.macaddr && lc(s.macaddr) == lc(macaddr))
++			return name;
+ 		if (s.phy == phy)
+-			return true;
+-		if (!s.path || !path)
+-			continue;
+-		if (substr(s.path, -length(path)) == path)
+-			return true;
++			return name;
++		if (s.path && substr(s.path, -length(path)) == path)
++			return name;
++	}
++}
++
++function sysfs_attr(device, attr) {
++	return lc(trim(readfile(`${device}/${attr}`) ?? ""));
++}
++
++function ap_priority(phy, band) {
++	let device = `/sys/class/ieee80211/${phy}/device`;
++	let vendor = sysfs_attr(device, "vendor");
++	if (vendor in [ "0x14c3", "0x0b48" ] && sysfs_attr(device, "device") == "0x7922")
++		return band == "5g" ? 2 : 0;
++
++	// The USB PHY can be attached to either the device or its interface.
++	for (let usb in [ device, device + "/.." ]) {
++		vendor = sysfs_attr(usb, "idVendor");
++		if (vendor in [ "a69c", "368b" ] && sysfs_attr(usb, "idProduct") == "8d81")
++			return 1;
++	}
++
++	return 0;
++}
++
++function consider_default_ap(phy, name) {
++	if (!manage_ap || config[name].disabled == "1")
++		return;
++
++	let priority = ap_priority(phy, config[name].band);
++	if (priority > default_priority || (priority && priority == default_priority && name == current_ap_radio)) {
++		default_radio = name;
++		default_priority = priority;
+ 	}
+ }
+ 
+ for (let phy_name, phy in wlan) {
+ 	let info = phy.info;
+-	if (!info || !length(info.bands))
++	if (!phy.path || !info || !length(info.bands))
+ 		continue;
+ 
++	let macaddr = trim(readfile(`/sys/class/ieee80211/${phy_name}/macaddress`) ?? "");
+ 	let radios = length(info.radios) > 0 ? info.radios : [{ bands: info.bands }];
+ 	for (let radio in radios) {
+-		while (config[`radio${idx}`])
+-			idx++;
+-		let name = "radio" + idx;
+-
+-		let s = "wireless." + name;
+-		let si = "wireless.default_" + name;
+-
+-		let band_name = filter(bands_order, (b) => radio.bands[b])[0];
+-		if (!band_name)
++		let existing = configured_radio(phy.path, macaddr, phy_name, radio.index);
++		let band_name = filter(bands_order, (b) => radio.bands[b] && info.bands[b])[0];
++
++		if (existing) {
++			let device = config[existing];
++			let valid_country = country_code(device.country) ?? country_code(device.country_code);
++			let repair_band = device.band == "6g" && device.country == "00" && !valid_country && band_name;
++			if (!valid_country)
++				set_option(existing, "country", country);
++
++			// Repair the legacy auto-generated 6 GHz / world-domain combination.
++			if (!repair_band) {
++				consider_default_ap(phy_name, existing);
++				continue;
++			}
++		} else if (!band_name) {
+ 			continue;
++		}
+ 
+ 		let band = info.bands[band_name];
+-		let rband = radio.bands[band_name];
+-		let channel = rband.default_channel ?? "auto";
+-
+-		let width = band.max_width;
+-		if (band_name == "2G")
+-			width = 20;
+-		else if (width > 80)
+-			width = 80;
+-
+-		let htmode = filter(htmode_order, (m) => band[lc(m)])[0];
+-		if (htmode)
+-			htmode += width;
+-		else
+-			htmode = "NOHT";
+-
+-		if (!phy.path)
+-			continue;
+-
+-		let macaddr = trim(readfile(`/sys/class/ieee80211/${phy_name}/macaddress`));
+-		if (radio_exists(phy.path, macaddr, phy_name, radio.index))
+-			continue;
+-
+-		let id = `phy='${phy_name}'`;
+-		if (match(phy_name, /^phy[0-9]/))
+-			id = `path='${phy.path}'`;
+-
++		let channel = radio.bands[band_name].default_channel ?? "auto";
++		let width = band_name == "2G" ? 20 : min(band.max_width, 80);
++		let mode = filter(htmode_order, (m) => band[lc(m)])[0];
++		let htmode = mode ? mode + width : "NOHT";
+ 		band_name = lc(band_name);
+ 
+-		let country, encryption, defaults, num_global_macaddr;
+-		if (band_name == '6g') {
+-			country = '00';
+-			encryption = 'owe';
+-		} else {
+-			encryption = 'none';
+-		}
+-		if (wlan.defaults) {
+-			defaults = wlan.defaults.ssids?.[band_name]?.ssid ? wlan.defaults.ssids?.[band_name] : wlan.defaults.ssids?.all;
+-			country = wlan.defaults.country;
+-			num_global_macaddr = wlan.defaults.ssids?.[band_name]?.mac_count;
++		if (existing) {
++			set_option(existing, "band", band_name);
++			set_option(existing, "channel", channel);
++			set_option(existing, "htmode", htmode);
++			consider_default_ap(phy_name, existing);
++			continue;
+ 		}
+ 
+-		if (provision_country)
+-			country = provision_country;
+-
+-		if (!country && band_name != '2g')
+-			defaults = null;
++		while (config[`radio${idx}`])
++			idx++;
++		let name = `radio${idx}`;
++		let options = {
++			type: "mac80211",
++			band: band_name,
++			channel,
++			htmode,
++			country,
++			num_global_macaddr: wlan.defaults?.ssids?.[band_name]?.mac_count ?? ""
++		};
+ 
++		if (match(phy_name, /^phy[0-9]/))
++			options.path = phy.path;
++		else
++			options.phy = phy_name;
+ 		if (length(info.radios) > 0)
+-			id += `\nset ${s}.radio='${radio.index}'`;
+-
+-		print(`set ${s}=wifi-device
+-set ${s}.type='mac80211'
+-set ${s}.${id}
+-set ${s}.band='${band_name}'
+-set ${s}.channel='${channel}'
+-set ${s}.htmode='${htmode}'
+-set ${s}.country='${country || ''}'
+-set ${s}.num_global_macaddr='${num_global_macaddr || ''}'
+-
+-set ${si}=wifi-iface
+-set ${si}.device='${name}'
+-set ${si}.network='lan'
+-set ${si}.mode='ap'
+-set ${si}.ssid='${defaults?.ssid || "ImmortalWrt"}'
+-set ${si}.encryption='${defaults?.encryption || encryption}'
+-set ${si}.key='${defaults?.key || ""}'
+-set ${si}.disabled='0'
+-
+-`);
+-		config[name] = {};
+-		commit = true;
++			options.radio = radio.index;
++
++		set_section(name, "wifi-device", options);
++		consider_default_ap(phy_name, name);
+ 	}
+ }
+ 
++if (default_radio && current_ap_radio != default_radio) {
++	let band_defaults = wlan.defaults?.ssids?.[config[default_radio].band];
++	let defaults = band_defaults?.ssid ? band_defaults : wlan.defaults?.ssids?.all;
++	set_section(default_ap, "wifi-iface", {
++		device: default_radio,
++		network: "lan",
++		mode: "ap",
++		ssid: defaults?.ssid || "ImmortalWrt",
++		encryption: defaults?.encryption || "none",
++		key: defaults?.key || "",
++		disabled: "0"
++	});
++}
++
++if (manage_ap && commit)
++	set_section(defaults_state, "wifi-defaults", { signature: config_signature() });
++
+ if (commit)
+ 	print("commit wireless\n");
+diff --git a/package/network/config/wifi-scripts/files/sbin/wifi b/package/network/config/wifi-scripts/files/sbin/wifi
+index 67a3ec7..a1c6262 100644
+--- a/package/network/config/wifi-scripts/files/sbin/wifi
++++ b/package/network/config/wifi-scripts/files/sbin/wifi
+@@ -61,10 +61,20 @@ wifi_detect_notice() {
+ 	exit 1
+ }
+ 
+-wifi_config() {
+-	ucode /usr/share/hostap/wifi-detect.uc
+-	[ ! -f /etc/config/wireless ] && touch /etc/config/wireless
+-	ucode /lib/wifi/mac80211.uc | uci -q batch
++wifi_config() (
++	# PCIe and USB PHY events can arrive while boot is also generating UCI.
++	flock -x 9 || exit 1
++	[ -s /etc/board-base.json ] || exit 1
++	[ -s /etc/board.json ] || /bin/board_detect || exit 1
++	ucode /usr/share/hostap/wifi-detect.uc || exit 1
++	[ -f /etc/config/wireless ] || touch /etc/config/wireless || exit 1
++
++	local updates
++	updates="$(ucode /lib/wifi/mac80211.uc)" || exit 1
++	if [ -n "$updates" ]; then
++		printf '%s\n' "$updates" | uci -q batch || exit 1
++		[ "$1" != reload ] || wifi_reload
++	fi
+ 
+ 	for driver in $DRIVERS; do (
+ 		if eval "type detect_$driver" 2>/dev/null >/dev/null; then
+@@ -73,7 +83,7 @@ wifi_config() {
+ 			echo "$driver: Hardware detection not supported" >&2
+ 		fi
+ 	); done
+-}
++) 9>/tmp/wifi-config.lock
+ 
+ DEVICES=
+ DRIVERS=
+@@ -82,7 +92,7 @@ include /lib/wifi
+ case "$1" in
+ 	down) wifi_updown "disable" "$2";;
+ 	detect) wifi_detect_notice ;;
+-	config) wifi_config ;;
++	config) wifi_config "$2" ;;
+ 	status) ubus_wifi_cmd "status" "$2";;
+ 	isup) wifi_isup "$2"; exit $?;;
+ 	reload) wifi_reload "$2";;
+diff --git a/package/network/config/wifi-scripts/files/usr/share/ucode/wifi/utils.uc b/package/network/config/wifi-scripts/files/usr/share/ucode/wifi/utils.uc
+index 5158b84..c7ed5a9 100644
+--- a/package/network/config/wifi-scripts/files/usr/share/ucode/wifi/utils.uc
++++ b/package/network/config/wifi-scripts/files/usr/share/ucode/wifi/utils.uc
+@@ -2,6 +2,7 @@
+ 
+ import { readfile, realpath, lsdir } from "fs";
+ import * as nl80211 from "nl80211";
++import * as uci from "uci";
+ 
+ function phy_filename(phy, name) {
+ 	return `/sys/class/ieee80211/${phy}/${name}`;
+@@ -75,6 +76,46 @@ export function board_wlan() {
+ 	return json_file_read("/etc/board.json")?.wlan;
+ }
+ 
++function provision_country_get() {
++	let provision;
++
++	try {
++		provision = import("provision");
++	} catch (e) {
++		return;
++	}
++
++	let ctx = provision.open();
++	if (!ctx)
++		return;
++
++	ctx.init();
++
++	return ctx.get("wireless.country");
++}
++
++export function country_code(value) {
++	if (type(value) == "string" && match(value, /^[A-Za-z]{2}$/))
++		return uc(value);
++}
++
++/* cfg80211 uses a global regulatory domain. Start with the first valid UCI
++ * setting so detection order and radio setup order cannot override it. */
++export function wireless_country(config) {
++	config ??= uci.cursor().get_all("wireless") ?? {};
++	for (let name, device in config) {
++		if (device[".type"] != "wifi-device" || device.type != "mac80211")
++			continue;
++
++		let country = country_code(device.country) ?? country_code(device.country_code);
++		if (country)
++			return country;
++	}
++
++	return country_code(provision_country_get()) ??
++	       country_code(board_wlan()?.defaults?.country) ?? "AU";
++}
++
+ function rename_phy_by_name(phys, name, rename) {
+ 	let data = board_wlan();
+ 	if (!data)

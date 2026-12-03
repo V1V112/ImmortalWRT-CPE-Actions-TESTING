@@ -57,6 +57,12 @@ on:
         default: true
         type: boolean
 
+      enable_wifi_init_fix:
+        description: "修复 WiFi 初始化问题（仅光影猫二代）"
+        required: true
+        default: true
+        type: boolean
+
       enable_bbrv3:
         description: "启用内置 BBRv3 补丁；禁用则使用 ImmortalWrt 默认的 BBR v1"
         required: true
@@ -79,6 +85,7 @@ jobs:
       extra_config: ${{ inputs.extra_config }}
       upload_packages: ${{ inputs.upload_packages }}
       verbose_fallback: ${{ inputs.verbose_fallback }}
+      enable_wifi_init_fix: ${{ inputs.enable_wifi_init_fix }}
       enable_bbrv3: ${{ inputs.enable_bbrv3 }}
     secrets:
       CUSTOM_CONFIG_TOKEN: ${{ secrets.CUSTOM_CONFIG_TOKEN }}
