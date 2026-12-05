@@ -39,7 +39,7 @@ jobs:
       - name: 安装校验依赖
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck file tar gzip git rsync jq patch
+          sudo apt-get install -y shellcheck file tar gzip git rsync jq patch lua5.1
 
       - name: Bash 语法检查
         run: |
@@ -58,6 +58,21 @@ jobs:
       - name: 双设备 MT5700M 软件包与配置校验
         run: |
           bash tests/test-mt5700m-selection.sh
+
+      - name: 光影猫二代管理接口回归测试
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          project="$fixture/project"
+          openwrt="$fixture/immortalwrt"
+          mkdir -p "$project/feeds" "$project/local-packages" "$openwrt/package/local/luci-app-photonicat2"
+          awk '$1 == "luci-app-photonicat2" { print; count++ } END { exit count != 1 }' \
+            feeds/package-sources.conf > "$project/feeds/package-sources.conf"
+          PROJECT_DIR="$project" SMARTDNS_PREBUILT_AUTO_UPDATE=0 bash scripts/prepare-packages.sh "$openwrt"
+          test ! -e "$openwrt/package/local/luci-app-photonicat2"
+          cd "$openwrt/package/custom/luci-app-photonicat2"
+          test -x root/usr/libexec/rpcd/photonicat2
+          lua5.1 tests/test-photonicat2-rpc.lua
 
       - name: 设备补丁与镜像校验回归测试
         run: |

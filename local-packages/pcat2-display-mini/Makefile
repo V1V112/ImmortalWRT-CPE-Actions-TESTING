@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=pcat2-display-mini
-PKG_RELEASE:=3
+PKG_RELEASE:=5
 
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL:=https://github.com/photonicat/photonicat2_mini_display.git
@@ -45,6 +45,7 @@ define Package/pcat2-display-mini/install
 	$(INSTALL_BIN) $(GO_PKG_BUILD_BIN_DIR)/photonicat2_mini_display $(1)/usr/bin/pcat2_mini_display
 	$(INSTALL_BIN) ./files/pcat2-display-mini.init $(1)/etc/init.d/pcat2-display-mini
 	$(INSTALL_CONF) ./files/pcat2-display-mini.config $(1)/etc/config/pcat2-display-mini
+	$(INSTALL_DATA) ./files/managed-settings-v2 $(1)/usr/share/pcat2_mini_display/
 	$(INSTALL_DATA) ./files/warthog618-sms.LICENSE $(1)/usr/share/pcat2_mini_display/
 	$(CP) $(PKG_BUILD_DIR)/assets $(PKG_BUILD_DIR)/themes $(1)/usr/share/pcat2_mini_display/
 endef

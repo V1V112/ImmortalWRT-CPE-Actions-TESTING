@@ -66,6 +66,8 @@ fi
 # 清理旧版本由本脚本管理的 QModem 与 MT5700M 依赖目录，避免复用构建树时残留。
 remove_if_exists "$CUSTOM_DIR/qmodem"
 remove_if_exists "$CUSTOM_DIR/mt5700m-deps"
+# 光影猫二代 LuCI 由独立仓库提供，清理复用构建树中的旧本地包。
+remove_if_exists "$LOCAL_DIR/luci-app-photonicat2"
 
 declare -A SOURCE_CLONE_CACHE=()
 
