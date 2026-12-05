@@ -67,7 +67,7 @@ for profile in m28c photonicat2; do
     if bash "$PROJECT_DIR/scripts/validate-build.sh" images "$openwrt" "$profile" > /dev/null 2>&1; then
       die "缺少副屏软件包的镜像清单应校验失败"
     fi
-    printf 'pcat2-display-mini - 1\n' >> "$target/test.manifest"
+    printf 'pcat2-display-mini - 1\nluci-app-photonicat2 - 1\n' >> "$target/test.manifest"
   fi
   bash "$PROJECT_DIR/scripts/validate-build.sh" images "$openwrt" "$profile"
   if [ "$profile" = m28c ]; then

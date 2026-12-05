@@ -98,7 +98,7 @@ for profile in m28c photonicat2; do
   if [ "$profile" = photonicat2 ]; then
     cp "$config" "$tmp/requested-config"
     bash "$PROJECT_DIR/scripts/validate-build.sh" config "$tmp" "$profile" "$tmp/requested-config"
-    for package in pcat-manager pcat2-display-mini; do
+    for package in pcat-manager pcat2-display-mini luci-app-photonicat2; do
       grep -Fxq "CONFIG_PACKAGE_${package}=y" "$tmp/requested-config" ||
         fail "光影猫二代未默认内置 $package"
       sed "/^CONFIG_PACKAGE_${package}=y$/d" "$tmp/requested-config" > "$config"

@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=pcat2-display-mini
-PKG_RELEASE:=1
+PKG_RELEASE:=3
 
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL:=https://github.com/photonicat/photonicat2_mini_display.git
@@ -27,7 +27,7 @@ define Package/pcat2-display-mini
   CATEGORY:=Utilities
   TITLE:=Photonicat 2 mini display
   URL:=https://github.com/photonicat/photonicat2_mini_display
-  DEPENDS:=@TARGET_rockchip_armv8_DEVICE_ariaboard_photonicat2 +luci-app-mt5700m +mt5700m-transport
+  DEPENDS:=@TARGET_rockchip_armv8_DEVICE_ariaboard_photonicat2 +luci-app-mt5700m +mt5700m-transport +iw
 endef
 
 define Package/pcat2-display-mini/conffiles
@@ -37,7 +37,7 @@ endef
 
 define Build/Prepare
 	$(call Build/Prepare/Default)
-	$(CP) ./files/mt5700m_sms*.go $(PKG_BUILD_DIR)/
+	$(CP) ./files/*.go $(PKG_BUILD_DIR)/
 endef
 
 define Package/pcat2-display-mini/install

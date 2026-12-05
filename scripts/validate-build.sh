@@ -12,7 +12,7 @@ OPENWRT_DIR="$2"
 PROFILE="$3"
 device="$(profile_device "$PROFILE")"
 REQUESTED_CONFIG="${4:-}"
-pcat2_packages=(pcat-manager pcat2-display-mini)
+pcat2_packages=(pcat-manager pcat2-display-mini luci-app-photonicat2)
 
 check_photonicat2_config() {
   local config="$1" package requested

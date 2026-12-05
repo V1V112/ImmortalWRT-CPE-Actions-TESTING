@@ -14,3 +14,4 @@ luci-i18n-cpufreq-zh-cn
 # 光影猫二代电源管理与副屏。
 pcat-manager
 pcat2-display-mini
+luci-app-photonicat2

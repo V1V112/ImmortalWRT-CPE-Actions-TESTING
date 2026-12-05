@@ -107,9 +107,11 @@ tc -s qdisc show dev eth0
 
 #### 光影猫二代电源管理与副屏
 
-`photonicat2` 固件默认内置 `pcat-manager` 和 `pcat2-display-mini`。两个包使用固定的上游提交，编译后会校验镜像清单。开启 `upload_packages` 可同时下载单包。
+`photonicat2` 固件默认内置 `pcat-manager`、`pcat2-display-mini` 和管理页 `luci-app-photonicat2`。两个包使用固定的上游提交，编译后会校验镜像清单。开启 `upload_packages` 可同时下载单包。
 
-两个服务默认关闭。刷机后可逐个启用：
+刷机后进入 LuCI 的 **系统 → 光影猫二代**，可启停两个服务、查看电量和板温、设置充电上限、调整副屏亮度和短信页，以及手动翻页。
+
+两个服务默认关闭，也可通过 SSH 逐个启用：
 
 ```sh
 uci set pcat-manager.main.enabled=1
@@ -122,6 +124,8 @@ uci commit pcat2-display-mini
 ```
 
 `pcat-manager` 以 PMU 模式运行，可通过 `/tmp/pcat-manager.sock` 查询 `pmu-status`。副屏复用 `/usr/sbin/mt5700m-read sms-list`，收到完整应答才更新缓存。短信查询走现有 MT5700M 的锁和传输，读取周期约为一分钟。测试时核对新短信在 LuCI 和副屏的内容，并观察未读状态、发信、拨号和风扇调速。服务开关写入 UCI 后会在下次开机沿用，停用时将对应的 `enabled` 设为 `0`、提交并停止服务。
+
+副屏复用 MT5700M 的日/月流量历史、模组状态和信号缓存。蜂窝用量按路由器时区结算，切换到有线或 Wi‑Fi 上网后仍显示 MT5700M 的记录。副屏通过 `iw` 读取正在广播的 SSID 和已关联的无线客户端。
 
 PCat Manager 所固定提交的 `LICENSE` 文件为空。公开分发包含该包的镜像前，需确认其用户态程序的分发授权。
 

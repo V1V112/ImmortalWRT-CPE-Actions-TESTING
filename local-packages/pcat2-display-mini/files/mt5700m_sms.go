@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
-	"os"
 	"os/exec"
 	"sort"
 	"strings"
@@ -21,10 +20,6 @@ import (
 const mt5700mSMSListMarker = "===== SMS messages ====="
 
 var lastMT5700MSMSAttempt time.Time
-
-func useMT5700MSMS() bool {
-	return os.Getenv("PCAT2_SMS_SOURCE") == "mt5700m"
-}
 
 func getMT5700MSMS(limit int) string {
 	// Theme changes can wake the renderer between polls. Keep modem reads

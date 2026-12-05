@@ -6,7 +6,7 @@
  		smsLimit = cfg.SmsLimitForScreen
 +	}
 +
-+	if useMT5700MSMS() {
++	if useMT5700M() {
 +		return getMT5700MSMS(smsLimit)
  	}
  
@@ -15,7 +15,7 @@
  func getSmsPages() {
  	firstFetchComplete := false
  	startupRetryInterval := 3 * time.Second
-+	if useMT5700MSMS() {
++	if useMT5700M() {
 +		startupRetryInterval = baseSmsInterval
 +	}
  
