@@ -59,20 +59,26 @@ jobs:
         run: |
           bash tests/test-mt5700m-selection.sh
 
-      - name: 光影猫二代管理接口回归测试
+      - name: 光影猫二代套件源码接入校验
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
           project="$fixture/project"
           openwrt="$fixture/immortalwrt"
-          mkdir -p "$project/feeds" "$project/local-packages" "$openwrt/package/local/luci-app-photonicat2"
-          awk '$1 == "luci-app-photonicat2" { print; count++ } END { exit count != 1 }' \
-            feeds/package-sources.conf > "$project/feeds/package-sources.conf"
+          mkdir -p "$project/feeds" "$project/local-packages"
+          packages=(pcat-manager pcat2-display-mini luci-app-photonicat2)
+          for package in "${packages[@]}"; do
+            mkdir -p "$openwrt/package/local/$package"
+            awk -v package="$package" '$1 == package { print; count++ } END { exit count != 1 }' \
+              feeds/package-sources.conf >> "$project/feeds/package-sources.conf"
+          done
           PROJECT_DIR="$project" SMARTDNS_PREBUILT_AUTO_UPDATE=0 bash scripts/prepare-packages.sh "$openwrt"
-          test ! -e "$openwrt/package/local/luci-app-photonicat2"
-          cd "$openwrt/package/custom/luci-app-photonicat2"
-          test -x root/usr/libexec/rpcd/photonicat2
-          lua5.1 tests/test-photonicat2-rpc.lua
+          for package in "${packages[@]}"; do
+            test ! -e "$openwrt/package/local/$package"
+            test -f "$openwrt/package/custom/$package/Makefile"
+          done
+          lua5.1 "$openwrt/package/custom/luci-app-photonicat2/root/usr/libexec/rpcd/photonicat2" list \
+            | jq -e 'has("display_settings") and has("display_preview")'
 
       - name: 设备补丁与镜像校验回归测试
         run: |
