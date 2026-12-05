@@ -498,7 +498,7 @@ index 5158b84..c7ed5a9 100644
 +	}
 +
 +	return country_code(provision_country_get()) ??
-+	       country_code(board_wlan()?.defaults?.country) ?? "AU";
++	       country_code(board_wlan()?.defaults?.country) ?? "CN";
 +}
 +
  function rename_phy_by_name(phys, name, rename) {

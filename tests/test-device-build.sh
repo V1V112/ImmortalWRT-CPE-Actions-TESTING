@@ -62,6 +62,13 @@ for profile in m28c photonicat2; do
       }]}}
     }' > "$target/profiles.json"
 
+  if [ "$profile" = photonicat2 ]; then
+    printf 'pcat-manager - 1\n' > "$target/test.manifest"
+    if bash "$PROJECT_DIR/scripts/validate-build.sh" images "$openwrt" "$profile" > /dev/null 2>&1; then
+      die "缺少副屏软件包的镜像清单应校验失败"
+    fi
+    printf 'pcat2-display-mini - 1\n' >> "$target/test.manifest"
+  fi
   bash "$PROJECT_DIR/scripts/validate-build.sh" images "$openwrt" "$profile"
   if [ "$profile" = m28c ]; then
     other_profile=photonicat2

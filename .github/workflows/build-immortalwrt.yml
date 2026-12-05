@@ -227,8 +227,11 @@ jobs:
           EXTRA_CONFIG: ${{ inputs.extra_config }}
         run: |
           scripts/generate-config.sh "$OPENWRT_DIR" "profiles/$BUILD_PROFILE"
+          requested_config="$(mktemp)"
+          trap 'rm -f "$requested_config"' EXIT
+          cp "$OPENWRT_DIR/.config" "$requested_config"
           make -C "$OPENWRT_DIR" defconfig
-          scripts/validate-build.sh config "$OPENWRT_DIR" "$BUILD_PROFILE"
+          scripts/validate-build.sh config "$OPENWRT_DIR" "$BUILD_PROFILE" "$requested_config"
 
       - name: 放置 BBRv3 内核补丁
         if: inputs.enable_bbrv3

@@ -95,6 +95,27 @@ for profile in m28c photonicat2; do
   fi
   bash "$PROJECT_DIR/scripts/validate-build.sh" config "$tmp" "$profile"
 
+  if [ "$profile" = photonicat2 ]; then
+    cp "$config" "$tmp/requested-config"
+    bash "$PROJECT_DIR/scripts/validate-build.sh" config "$tmp" "$profile" "$tmp/requested-config"
+    for package in pcat-manager pcat2-display-mini; do
+      grep -Fxq "CONFIG_PACKAGE_${package}=y" "$tmp/requested-config" ||
+        fail "光影猫二代未默认内置 $package"
+      sed "/^CONFIG_PACKAGE_${package}=y$/d" "$tmp/requested-config" > "$config"
+      if bash "$PROJECT_DIR/scripts/validate-build.sh" config "$tmp" "$profile" "$tmp/requested-config" > /dev/null 2>&1; then
+        fail "defconfig 丢失 $package 时应校验失败"
+      fi
+    done
+    mv "$tmp/requested-config" "$config"
+  else
+    cp "$config" "$tmp/m28c-config"
+    printf 'CONFIG_PACKAGE_pcat-manager=y\n' >> "$config"
+    if bash "$PROJECT_DIR/scripts/validate-build.sh" config "$tmp" "$profile" > /dev/null 2>&1; then
+      fail "M28C 内置光影猫二代软件包时应校验失败"
+    fi
+    mv "$tmp/m28c-config" "$config"
+  fi
+
   for package in "${required_packages[@]}"; do
     sed "/^CONFIG_PACKAGE_${package}=y$/d" "$config" > "$tmp/config.missing"
     mv "$config" "$tmp/config.original"

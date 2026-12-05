@@ -6,10 +6,41 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/common.sh
 source "$SCRIPT_DIR/common.sh"
 
-[ "$#" -eq 3 ] || die "用法: $0 <config|images> <openwrt-dir> <profile>"
+[ "$#" -eq 3 ] || [ "$#" -eq 4 ] ||
+  die "用法: $0 <config|images> <openwrt-dir> <profile> [requested-config]"
 OPENWRT_DIR="$2"
 PROFILE="$3"
 device="$(profile_device "$PROFILE")"
+REQUESTED_CONFIG="${4:-}"
+pcat2_packages=(pcat-manager pcat2-display-mini)
+
+check_photonicat2_config() {
+  local config="$1" package requested
+
+  if [ -n "$REQUESTED_CONFIG" ]; then
+    need_file "$REQUESTED_CONFIG"
+  fi
+
+  for package in "${pcat2_packages[@]}"; do
+    if [ "$PROFILE" != photonicat2 ]; then
+      if grep -Eq "^CONFIG_PACKAGE_${package}=[ym]$" "$config"; then
+        die "$PROFILE 不支持 $package"
+      fi
+      continue
+    fi
+    [ -n "$REQUESTED_CONFIG" ] || continue
+    requested="$(awk -v symbol="CONFIG_PACKAGE_${package}" '
+      $0 == "# " symbol " is not set" { value = "" }
+      index($0, symbol "=") == 1 { value = $0 }
+      END { print value }
+    ' "$REQUESTED_CONFIG")"
+    case "$requested" in
+      *=y|*=m)
+        grep -Fxq "$requested" "$config" || die "make defconfig 后缺少 $requested"
+        ;;
+    esac
+  done
+}
 
 validate_config() {
   local config="$OPENWRT_DIR/.config"
@@ -68,7 +99,34 @@ validate_config() {
       die "已禁用的旧组件 $package 仍被选中"
     fi
   done
+  check_photonicat2_config "$config"
   log "已核对 $PROFILE ($device) 的构建配置"
+}
+
+check_photonicat2_manifest() {
+  local target_dir="$1" config="$OPENWRT_DIR/.config" package manifest
+  local expected=()
+
+  [ "$PROFILE" = photonicat2 ] && [ -f "$config" ] || return 0
+  for package in "${pcat2_packages[@]}"; do
+    if grep -Fxq "CONFIG_PACKAGE_${package}=y" "$config"; then
+      expected+=("$package")
+    fi
+  done
+  [ "${#expected[@]}" -gt 0 ] || return 0
+
+  for manifest in "$target_dir/"*.manifest; do
+    [ -f "$manifest" ] || continue
+    if awk -v packages="${expected[*]}" '
+      BEGIN { count = split(packages, expected); for (i=1; i<=count; i++) needed[expected[i]] = 1 }
+      $1 in needed { delete needed[$1]; count-- }
+      END { exit (count > 0) }
+    ' "$manifest"; then
+      log "镜像 manifest 已包含 ${expected[*]}"
+      return 0
+    fi
+  done
+  die "镜像 manifest 缺少已选择的光影猫二代软件包：${expected[*]}"
 }
 
 validate_images() {
@@ -105,6 +163,7 @@ validate_images() {
       die "发现未在 profiles.json 中声明的镜像：$name"
     fi
   done
+  check_photonicat2_manifest "$target_dir"
 }
 
 case "$1" in

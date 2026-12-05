@@ -105,6 +105,26 @@ tc -s qdisc show dev eth0
 
 光影猫二代使用上游设备树与 `kmod-photonicat-pm`，由内核温控通过 MCU 调速。真机升温和降温时，可同时记录 thermal cooling device `pcat-pm-fan` 的 `cur_state` 和 hwmon `pcat_pm_hwmon_speed_fan` 的 `fan1_input`（RPM）。
 
+#### 光影猫二代电源管理与副屏
+
+`photonicat2` 固件默认内置 `pcat-manager` 和 `pcat2-display-mini`。两个包使用固定的上游提交，编译后会校验镜像清单。开启 `upload_packages` 可同时下载单包。
+
+两个服务默认关闭。刷机后可逐个启用：
+
+```sh
+uci set pcat-manager.main.enabled=1
+uci commit pcat-manager
+/etc/init.d/pcat-manager start
+
+uci set pcat2-display-mini.main.enabled=1
+uci commit pcat2-display-mini
+/etc/init.d/pcat2-display-mini start
+```
+
+`pcat-manager` 以 PMU 模式运行，可通过 `/tmp/pcat-manager.sock` 查询 `pmu-status`。副屏复用 `/usr/sbin/mt5700m-read sms-list`，收到完整应答才更新缓存。短信查询走现有 MT5700M 的锁和传输，读取周期约为一分钟。测试时核对新短信在 LuCI 和副屏的内容，并观察未读状态、发信、拨号和风扇调速。服务开关写入 UCI 后会在下次开机沿用，停用时将对应的 `enabled` 设为 `0`、提交并停止服务。
+
+PCat Manager 所固定提交的 `LICENSE` 文件为空。公开分发包含该包的镜像前，需确认其用户态程序的分发授权。
+
 #### M28C PWM 曲线
 
 - M28C 上游 DTS 已声明 `pwm-fan`。
@@ -179,7 +199,7 @@ immortalwrt-<run_number>-<profile>-master
 | `extra_config` | 临时追加原始 Kconfig 配置行 |
 | `upload_packages` | 是否额外上传 `bin/packages` |
 | `verbose_fallback` | 编译失败后是否用 `make -j1 V=s` 重新输出详细日志 |
-| `enable_wifi_init_fix` | 修复光影猫二代 WiFi 初始化，默认启用。优先在 MT7922 创建单个 5 GHz 热点，缺卡时回退到 AIC8800，默认国家代码为 AU |
+| `enable_wifi_init_fix` | 修复光影猫二代 WiFi 初始化，默认启用。优先在 MT7922 创建单个 5 GHz 热点，缺卡时回退到 AIC8800，默认国家代码为 `CN` |
 | `enable_bbrv3` | 是否启用本仓库内置 BBRv3 补丁；禁用时使用 ImmortalWrt 默认 BBR v1 |
 
 ## 仓库结构

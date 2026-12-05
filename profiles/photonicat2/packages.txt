@@ -10,3 +10,7 @@ kmod-mt7922-firmware
 luci-app-cpufreq
 # CPU 调频界面的简体中文翻译。
 luci-i18n-cpufreq-zh-cn
+
+# 光影猫二代电源管理与副屏。
+pcat-manager
+pcat2-display-mini
