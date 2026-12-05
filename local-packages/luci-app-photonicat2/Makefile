@@ -9,3 +9,5 @@ LUCI_DEPENDS:=@TARGET_rockchip_armv8_DEVICE_ariaboard_photonicat2 +luci-base +pc
 LUCI_PKGARCH:=all
 
 include $(TOPDIR)/feeds/luci/luci.mk
+
+# call BuildPackage - OpenWrt buildroot signature
