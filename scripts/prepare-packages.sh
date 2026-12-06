@@ -164,6 +164,11 @@ if [ -f "$PACKAGE_SOURCES" ]; then
   done < "$PACKAGE_SOURCES"
 fi
 
+# ImmortalWrt 扫描软件包时按目录名去重。套件包到位后，移除带 @BROKEN 的上游同名包。
+if [ -f "$CUSTOM_DIR/pcat-manager/Makefile" ]; then
+  remove_if_exists "$OPENWRT_DIR/package/utils/pcat-manager"
+fi
+
 if [ "${SMARTDNS_PREBUILT_AUTO_UPDATE:-1}" != "0" ]; then
   log "正在把 smartdns-prebuilt 更新到 PikuZheng/smartdns 最新发布"
   bash "$SCRIPT_DIR/update-smartdns-prebuilt.sh" "$PROJECT_DIR/local-packages/smartdns-prebuilt/Makefile"

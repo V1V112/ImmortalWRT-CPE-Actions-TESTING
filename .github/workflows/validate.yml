@@ -66,6 +66,8 @@ jobs:
           project="$fixture/project"
           openwrt="$fixture/immortalwrt"
           mkdir -p "$project/feeds" "$project/local-packages"
+          mkdir -p "$openwrt/package/utils/pcat-manager"
+          printf 'PKG_NAME:=pcat-manager\n' > "$openwrt/package/utils/pcat-manager/Makefile"
           packages=(pcat-manager pcat2-display-mini luci-app-photonicat2)
           for package in "${packages[@]}"; do
             mkdir -p "$openwrt/package/local/$package"
@@ -73,6 +75,7 @@ jobs:
               feeds/package-sources.conf >> "$project/feeds/package-sources.conf"
           done
           PROJECT_DIR="$project" SMARTDNS_PREBUILT_AUTO_UPDATE=0 bash scripts/prepare-packages.sh "$openwrt"
+          test ! -e "$openwrt/package/utils/pcat-manager"
           for package in "${packages[@]}"; do
             test ! -e "$openwrt/package/local/$package"
             test -f "$openwrt/package/custom/$package/Makefile"
