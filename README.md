@@ -107,7 +107,7 @@ tc -s qdisc show dev eth0
 
 #### 光影猫二代电源管理与副屏
 
-`photonicat2` 固件默认内置 `pcat-manager`、`pcat2-display-mini` 和管理页 `luci-app-photonicat2`。三个软件包按 `feeds/package-sources.conf` 从同一个套件版本拉取。编译后会校验镜像清单。开启 `upload_packages` 可同时下载单包。
+`photonicat2` 固件默认内置 `pcat-manager`、`pcat2-display-mini` 和管理页 `luci-app-photonicat2`。每次构建都会按 `feeds/package-sources.conf` 拉取套件仓库 `main` 分支的最新提交，三个软件包使用同一份源码。编译后会校验镜像清单。开启 `upload_packages` 可同时下载单包。
 
 刷机后进入 LuCI 的 **系统 → 光影猫二代**，可启停两个服务、查看电量和板温、设置充电上限、调整副屏亮度和短信页，以及手动翻页。
 
@@ -410,7 +410,7 @@ feeds/package-sources.conf
 - `momo`：`https://github.com/nikkinikki-org/OpenWrt-momo.git`
 - `mt5700m`：从 `https://github.com/V1V112/luci-app-mt5700m.git` 的 `main` 分支提取 `luci-app-mt5700m/`，复制到 `package/custom/luci-app-mt5700m/`。
 - `mt5700m-transport`：复用同一仓库和分支，提取 `mt5700m-transport/`，复制到 `package/custom/mt5700m-transport/`。
-- 光影猫二代套件的三个包使用与 `v1.2.0` 对应的同一个固定提交，分别在 `package/custom/` 下编译。[光影猫二代 LuCI 仓库](https://github.com/V1V112/luci-app-photonicat2)
+- 光影猫二代套件的三个包从 `main` 分支的一次克隆中提取，分别在 `package/custom/` 下编译。[光影猫二代 LuCI 仓库](https://github.com/V1V112/luci-app-photonicat2)
 
 ## 本地调试参考
 
