@@ -81,7 +81,10 @@ jobs:
             test -f "$openwrt/package/custom/$package/Makefile"
           done
           lua5.1 "$openwrt/package/custom/luci-app-photonicat2/root/usr/libexec/rpcd/photonicat2" list \
-            | jq -e 'has("display_settings") and has("display_preview")'
+            | jq -e 'has("display_settings") and has("display_preview")
+                and has("power_status") and has("power_policy") and has("device_controls")'
+          test -f "$openwrt/package/custom/luci-app-photonicat2/htdocs/luci-static/resources/view/photonicat2-power.js"
+          test -f "$openwrt/package/custom/pcat-manager/patches/020-confirm-power-controls.patch"
 
       - name: 设备补丁与镜像校验回归测试
         run: |
