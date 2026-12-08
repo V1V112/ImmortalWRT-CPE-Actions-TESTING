@@ -8,7 +8,9 @@
 
 `profiles/m28c/` 和 `profiles/photonicat2/` 各自选中 `rockchip/armv8` 下的一个上游设备，并可覆盖通用软件包。用户覆盖按 `extra_packages`、`configs/custom.config`、`extra_config` 的顺序加载。
 
-`patches/common/` 保存通用补丁，`patches/m28c/` 和 `patches/photonicat2/` 保存对应设备的补丁。`openwrt/*.patch` 在生成配置前直接应用到 ImmortalWrt 源码树。BBRv3 根据最终配置选择内核版本，再复制到上游内核补丁目录。
+`patches/common/` 保存通用补丁，`patches/m28c/` 和 `patches/photonicat2/` 保存对应设备的补丁。`openwrt/*.patch` 在生成配置前直接应用到 ImmortalWrt 源码树。BBRv3 根据最终配置选择内核版本：6.18 使用 `kernel-6.18/hack/` 的 951 补丁并放入 `hack-6.18`，6.12 使用 `kernel-6.12/bbr3/` 并放入 `backport-6.12`。补丁来源记录在 `patches/common/bbrv3/provenance.tsv`。
+
+`docs/README.md` 是文档索引。`docs/archive/` 保存 v1.1.0 及更早的历史文档，不再随仓库更新，排查问题时优先看现行文档。
 
 `feeds/third-party.feeds` 放默认第三方 feeds，`feeds/custom.feeds` 放你后续自己追加的 feeds。
 
@@ -20,7 +22,7 @@
 
 ## 常见修改
 
-两个入口都固定拉取 ImmortalWrt `master`。`profile` 选择设备，默认为 `photonicat2`。实际提交写入构建日志、Actions 摘要和产物中的 `immortalwrt.commit`。
+两个固件编译入口和上游巡检工作流都固定拉取 ImmortalWrt `master`。`profile` 选择设备，默认为 `photonicat2`。实际提交写入构建日志、Actions 摘要和产物中的 `immortalwrt.commit`。
 
 固定某个第三方包版本：把 `feeds/package-sources.conf` 或 `feeds/third-party.feeds` 里的分支名改成 tag 或 commit 可取到的 ref。
 
@@ -29,6 +31,12 @@
 追加二进制工具：直接放可执行文件、目录或压缩包到 `files/usr/bin/`。目录和压缩包会优先选择 Linux aarch64/arm64 ELF，其次选择脚本。
 
 使用私人配置仓库：运行工作流时填写 `custom_config_repo` 和 `custom_config_branch`。如果缺少私人配置就不应继续构建，把 `custom_config_required` 设为 `true`。
+
+## 上游变化与 BBRv3
+
+- `upstream-compat.yml` 每周一自动克隆 ImmortalWrt master 并运行内核/iproute2 补丁预检；也可在 Actions 页面手动触发。失败时按步骤摘要的提示更新 BBRv3 补丁。
+- 更新 BBRv3 补丁：`scripts/update-bbrv3-patches.sh <40 位 RK-action commit>`。脚本会更新 `patches/common/bbrv3/provenance.tsv` 并运行校验；加 `--openwrt "$OPENWRT_DIR"` 可顺便部署并预检。
+- 预检通过但内核版本已变化时，仍建议触发一次完整固件构建，确认 kernel-headers 和实际镜像正常。
 
 ## 编译失败排查顺序
 

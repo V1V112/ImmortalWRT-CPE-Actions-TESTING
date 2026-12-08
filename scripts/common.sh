@@ -29,6 +29,18 @@ need_file() {
   [ -f "$file" ] || die "文件不存在: $file"
 }
 
+sha256_of() {
+  local file="$1"
+  need_file "$file"
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$file" | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$file" | awk '{print $1}'
+  else
+    die "缺少 sha256sum 或 shasum，无法计算文件哈希"
+  fi
+}
+
 profile_device() {
   case "$1" in
     m28c) printf '%s\n' widora_mangopi-m28c ;;

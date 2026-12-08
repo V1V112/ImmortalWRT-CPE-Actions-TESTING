@@ -1,0 +1,7 @@
+# BBRv3 内核补丁来源清单
+# 基准目录：patches/common/bbrv3/
+# 字段：相对路径<TAB>上游仓库<TAB>上游 Commit<TAB>上游原始路径<TAB>SHA256
+# 由 scripts/update-bbrv3-patches.sh 生成；外层补丁 SHA256 0010=af76eed090d038858c89f214e6a1027fa2fb80f422296e609f0f0c310d9a2430 0011=40eef366cf8a2afd7a0dea871632f8562aef73ffed2cf3ebb38cc0aa0af5edd3 0016=399e691492b13cab71add792a31b9112143b6739b3b4bc16f779b5fb4db23ea7
+kernel-6.18/hack/951-net-tcp-bbr3-support.patch	https://github.com/lunatickochiya/RK-action	b01a4dab06b256ee828ac24dc9a5d2e96ca4eec6	openwrt-2512-618-rk-dev/mypatch-core-618/mypatch-bbr-v3/0010-kernel-update-TCP-BBR-to-v3.patch	d2074ff1db7e1eb5945f8eb8ed7eb172b5d98b961d785974ebd93d74c204a514
+kernel-6.18/openwrt/config-6.18-bbr1.patch	https://github.com/lunatickochiya/RK-action	b01a4dab06b256ee828ac24dc9a5d2e96ca4eec6	openwrt-2512-618-rk-dev/mypatch-core-618/mypatch-bbr-v3/0016-kernel-config-disable-tcp-cong-bbr1.patch	399e691492b13cab71add792a31b9112143b6739b3b4bc16f779b5fb4db23ea7
+iproute2/500-ss-output-TCP-BBRv3-diag-information.patch	https://github.com/lunatickochiya/RK-action	b01a4dab06b256ee828ac24dc9a5d2e96ca4eec6	openwrt-2512-618-rk-dev/mypatch-core-618/mypatch-bbr-v3/0011-iproute2-ss-output-TCP-BBRv3-diag-information.patch	0ce747c8382e0fa3e97b6927c7c05dbc2e86309f03e04839ae75d950141b7077

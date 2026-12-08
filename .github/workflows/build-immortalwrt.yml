@@ -234,18 +234,23 @@ jobs:
           scripts/validate-build.sh config "$OPENWRT_DIR" "$BUILD_PROFILE" "$requested_config"
 
       - name: 放置 BBRv3 内核补丁
-        if: inputs.enable_bbrv3
+        env:
+          BBRV3_ENABLED: ${{ inputs.enable_bbrv3 }}
         run: scripts/stage-bbrv3-patches.sh "$OPENWRT_DIR"
 
       - name: 显示应用补丁后的 BBR 版本
+        env:
+          BBRV3_ENABLED: ${{ inputs.enable_bbrv3 }}
         run: |
           export BBR_VERSION_PHASE="应用补丁后的 BBR 版本"
-          if [ "${{ inputs.enable_bbrv3 }}" = "true" ]; then
+          if [ "$BBRV3_ENABLED" = "true" ]; then
             export BBR_VERSION_SOURCE_MODE="patch"
+            export BBR_VERSION_REQUIRED="3"
           else
             export BBR_VERSION_SOURCE_MODE="auto"
             export BBR_VERSION_FALLBACK="1"
             export BBR_VERSION_FALLBACK_SOURCE="ImmortalWrt 默认 tcp_bbr.c（BBR v1；已禁用内置 BBRv3 补丁）"
+            export BBR_VERSION_REQUIRED="1"
           fi
           export BBR_VERSION_RECORD_FILE="$OPENWRT_DIR/.bbr-version.before"
           scripts/show-bbr-version.sh "$OPENWRT_DIR"
@@ -254,6 +259,11 @@ jobs:
         run: |
           cd "$OPENWRT_DIR"
           make download -j"$(nproc)" || make download -j1 V=s
+
+      - name: 内核补丁兼容性预检
+        env:
+          BBRV3_ENABLED: ${{ inputs.enable_bbrv3 }}
+        run: scripts/check-kernel-patches.sh "$OPENWRT_DIR"
 
       - name: 编译固件
         env:
@@ -269,15 +279,25 @@ jobs:
           fi
 
       - name: 显示并对比固件编译后的 BBR 版本
+        env:
+          BBRV3_ENABLED: ${{ inputs.enable_bbrv3 }}
         run: |
           export BBR_VERSION_PHASE="固件编译后的 BBR 版本"
           export BBR_VERSION_SOURCE_MODE="source"
-          if [ "${{ inputs.enable_bbrv3 }}" != "true" ]; then
+          if [ "$BBRV3_ENABLED" = "true" ]; then
+            export BBR_VERSION_REQUIRED="3"
+          else
             export BBR_VERSION_FALLBACK="1"
             export BBR_VERSION_FALLBACK_SOURCE="ImmortalWrt 默认 tcp_bbr.c（BBR v1；没有 BBR_VERSION 宏）"
+            export BBR_VERSION_REQUIRED="1"
           fi
           export BBR_VERSION_EXPECT_FILE="$OPENWRT_DIR/.bbr-version.before"
           scripts/show-bbr-version.sh "$OPENWRT_DIR"
+
+      - name: 校验 BBR 内核模块与配置
+        env:
+          BBRV3_ENABLED: ${{ inputs.enable_bbrv3 }}
+        run: scripts/validate-build.sh bbr "$OPENWRT_DIR" "$BUILD_PROFILE"
 
       - name: 核对镜像型号与校验和
         run: scripts/validate-build.sh images "$OPENWRT_DIR" "$BUILD_PROFILE"

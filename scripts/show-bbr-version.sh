@@ -16,6 +16,7 @@ BBR_VERSION_RECORD_FILE="${BBR_VERSION_RECORD_FILE:-}"
 BBR_VERSION_EXPECT_FILE="${BBR_VERSION_EXPECT_FILE:-}"
 BBR_VERSION_FALLBACK="${BBR_VERSION_FALLBACK:-}"
 BBR_VERSION_FALLBACK_SOURCE="${BBR_VERSION_FALLBACK_SOURCE:-回退值}"
+BBR_VERSION_REQUIRED="${BBR_VERSION_REQUIRED:-}"
 
 kernel_patchver="$(rockchip_kernel_patchver "$OPENWRT_DIR")"
 
@@ -56,13 +57,25 @@ detect_from_source() {
   local source_file
   local version
 
+  # 优先使用实际目标内核的构建目录，避免命中 toolchain/kernel-headers 的同名源码。
+  while IFS= read -r -d '' source_file; do
+    case "$source_file" in
+      */toolchain-*) continue ;;
+    esac
+    version="$(read_bbr_version "$source_file")"
+    if [ -n "$version" ]; then
+      printf '%s\t%s\n' "$version" "${source_file#"$OPENWRT_DIR"/}"
+      return 0
+    fi
+  done < <(find "$OPENWRT_DIR/build_dir" -path '*/net/ipv4/tcp_bbr.c' -type f -print0 2>/dev/null | sort -z)
+
   while IFS= read -r -d '' source_file; do
     version="$(read_bbr_version "$source_file")"
     if [ -n "$version" ]; then
       printf '%s\t%s\n' "$version" "${source_file#"$OPENWRT_DIR"/}"
       return 0
     fi
-  done < <(find "$OPENWRT_DIR/build_dir" -path '*/net/ipv4/tcp_bbr.c' -type f -print0 2>/dev/null || true)
+  done < <(find "$OPENWRT_DIR/build_dir" -path '*/net/ipv4/tcp_bbr.c' -type f -print0 2>/dev/null | sort -z)
 }
 
 result=""
@@ -90,6 +103,10 @@ elif [ -n "$BBR_VERSION_FALLBACK" ]; then
 else
   detected_version="unknown"
   detected_source="未在已放置补丁或已准备内核源码中找到"
+fi
+
+if [ -n "$BBR_VERSION_REQUIRED" ] && [ "$detected_version" != "$BBR_VERSION_REQUIRED" ]; then
+  die "BBR_VERSION 不符合要求：阶段=$BBR_VERSION_PHASE，期望=$BBR_VERSION_REQUIRED，实际=$detected_version（来源：$detected_source，内核补丁版本：$kernel_patchver）"
 fi
 
 cat <<EOF
@@ -124,12 +141,15 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     printf '## %s\n\n' "$BBR_VERSION_PHASE"
     printf '| 项目 | 值 |\n'
     printf '| --- | --- |\n'
-    printf "| BBR_VERSION | \`%s\` |\n" "$detected_version"
-    printf "| 来源 | \`%s\` |\n" "$detected_source"
-    printf "| 内核补丁版本 | \`%s\` |\n" "$kernel_patchver"
+    printf '| BBR_VERSION | %s |\n' "$detected_version"
+    printf '| 来源 | %s |\n' "$detected_source"
+    printf '| 内核补丁版本 | %s |\n' "$kernel_patchver"
+    if [ -n "$BBR_VERSION_REQUIRED" ]; then
+      printf '| 要求版本 | %s |\n' "$BBR_VERSION_REQUIRED"
+    fi
     if [ -n "${expected_version:-}" ]; then
-      printf "| 上一次 BBR_VERSION | \`%s\` |\n" "$expected_version"
-      printf "| 一致性 | \`%s\` |\n" "匹配"
+      printf '| 上一次 BBR_VERSION | %s |\n' "$expected_version"
+      printf '| 一致性 | %s |\n' "匹配"
     fi
   } >> "$GITHUB_STEP_SUMMARY"
 fi

@@ -7,7 +7,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
 [ "$#" -eq 3 ] || [ "$#" -eq 4 ] ||
-  die "用法: $0 <config|images> <openwrt-dir> <profile> [requested-config]"
+  die "用法: $0 <config|images|bbr> <openwrt-dir> <profile> [requested-config]"
 OPENWRT_DIR="$2"
 PROFILE="$3"
 device="$(profile_device "$PROFILE")"
@@ -129,6 +129,57 @@ check_photonicat2_manifest() {
   die "镜像 manifest 缺少已选择的光影猫二代软件包：${expected[*]}"
 }
 
+check_bbr_kernel() {
+  local candidate config linux_dir=""
+  local bbrv3_enabled="${BBRV3_ENABLED:-true}"
+  local version_label=3
+  local -a candidates=()
+
+  case "$bbrv3_enabled" in
+    true|1|yes) bbrv3_enabled=true ;;
+    *) bbrv3_enabled=false; version_label=1 ;;
+  esac
+
+  while IFS= read -r candidate; do
+    candidates+=("$candidate")
+  done < <(find "$OPENWRT_DIR/build_dir" -maxdepth 3 -type d \
+    -path '*/linux-rockchip_*/linux-*' 2>/dev/null | LC_ALL=C sort)
+
+  if [ "${#candidates[@]}" -eq 0 ]; then
+    die "未找到 rockchip 内核构建目录，无法校验 BBR 内核配置"
+  fi
+  linux_dir="${candidates[0]}"
+  config="$linux_dir/.config"
+  need_file "$config"
+
+  if ! grep -Eq '^CONFIG_TCP_CONG_BBR=[my]$' "$config"; then
+    die "内核配置未启用 CONFIG_TCP_CONG_BBR：$config"
+  fi
+  [ -f "$linux_dir/net/ipv4/tcp_bbr.ko" ] ||
+    die "未生成 tcp_bbr.ko，kmod-tcp-bbr 无法打包：$linux_dir"
+
+  case "$bbrv3_enabled" in
+    true)
+      grep -Fxq '# CONFIG_TCP_CONG_BBR1 is not set' "$config" ||
+        die "BBRv3 构建必须禁用 CONFIG_TCP_CONG_BBR1：$config"
+      [ ! -e "$linux_dir/net/ipv4/tcp_bbr1.ko" ] ||
+        die "BBRv3 构建不应生成 tcp_bbr1.ko：$linux_dir"
+      grep -Eq '^#define[[:space:]]+BBR_VERSION[[:space:]]+3[[:space:]]*$' \
+        "$linux_dir/net/ipv4/tcp_bbr.c" ||
+        die "目标内核源码的 BBR_VERSION 不是 3：$linux_dir/net/ipv4/tcp_bbr.c"
+      ;;
+    *)
+      [ ! -e "$linux_dir/net/ipv4/tcp_bbr1.ko" ] ||
+        die "禁用 BBRv3 时不应生成 tcp_bbr1.ko：$linux_dir"
+      if grep -Eq '^#define[[:space:]]+BBR_VERSION[[:space:]]+[0-9]+' \
+        "$linux_dir/net/ipv4/tcp_bbr.c"; then
+        die "禁用 BBRv3 时内核源码不应包含 BBR_VERSION：$linux_dir/net/ipv4/tcp_bbr.c"
+      fi
+      ;;
+  esac
+  log "已核对 BBR 内核模块与配置（BBR_VERSION=$version_label）"
+}
+
 validate_images() {
   local target_dir="$OPENWRT_DIR/bin/targets/rockchip/armv8"
   local images names name hash actual image
@@ -169,5 +220,6 @@ validate_images() {
 case "$1" in
   config) validate_config ;;
   images) validate_images ;;
+  bbr) check_bbr_kernel ;;
   *) die "不支持的校验类型：$1" ;;
 esac

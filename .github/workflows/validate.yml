@@ -90,6 +90,10 @@ jobs:
         run: |
           bash tests/test-device-build.sh
 
+      - name: BBRv3 补丁来源与内容校验
+        run: |
+          bash tests/test-bbrv3-patches.sh
+
       - name: SmartDNS 预编译包 latest 与分页更新校验
         run: |
           bash tests/test-smartdns-prebuilt-update.sh

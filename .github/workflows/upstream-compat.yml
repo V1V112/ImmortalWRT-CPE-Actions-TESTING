@@ -1,0 +1,84 @@
+name: 上游兼容性巡检
+
+# 定期检查 ImmortalWrt master 的内核版本、BBRv3 951 补丁和 iproute2 诊断补丁
+# 是否仍然可以应用，避免等到数小时的固件构建才发现上游变化。
+on:
+  schedule:
+    # 每周一 02:00（Asia/Shanghai）
+    - cron: "0 18 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-compat
+  cancel-in-progress: true
+
+env:
+  REPO_URL: https://github.com/immortalwrt/immortalwrt.git
+  OPENWRT_DIR: ${{ github.workspace }}/workdir/immortalwrt
+  PROJECT_DIR: ${{ github.workspace }}
+  TZ: Asia/Shanghai
+
+jobs:
+  compat:
+    name: 检查 master 内核与 BBRv3 补丁兼容性
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: 拉取当前项目仓库
+        uses: actions/checkout@v4
+
+      - name: 安装预检依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ca-certificates coreutils curl patch xz-utils
+
+      - name: 拉取 ImmortalWrt master
+        id: upstream
+        run: |
+          set -euo pipefail
+          mkdir -p "$(dirname "$OPENWRT_DIR")"
+          git init "$OPENWRT_DIR"
+          cd "$OPENWRT_DIR"
+          git remote add origin "$REPO_URL"
+          git fetch --depth=1 origin refs/heads/master
+          git checkout --detach FETCH_HEAD
+          sha="$(git rev-parse HEAD)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "ImmortalWrt master: $sha"
+          printf '## ImmortalWrt master\n\n- 提交 SHA：%s\n' "$sha" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 放置 BBRv3 补丁
+        env:
+          BBRV3_ENABLED: "true"
+        run: bash scripts/stage-bbrv3-patches.sh "$OPENWRT_DIR"
+
+      - name: 显示补丁阶段 BBR 版本
+        env:
+          BBRV3_ENABLED: "true"
+        run: |
+          export BBR_VERSION_PHASE="上游巡检：补丁阶段 BBR 版本"
+          export BBR_VERSION_SOURCE_MODE="patch"
+          export BBR_VERSION_REQUIRED="3"
+          bash scripts/show-bbr-version.sh "$OPENWRT_DIR"
+
+      - name: 内核与 iproute2 补丁兼容性预检
+        env:
+          BBRV3_ENABLED: "true"
+          KERNEL_PRECHECK_DOWNLOAD_IPROUTE2: "1"
+        run: bash scripts/check-kernel-patches.sh "$OPENWRT_DIR"
+
+      - name: 失败处理提示
+        if: failure()
+        run: |
+          {
+            printf '## 上游兼容性巡检失败\n\n'
+            printf 'ImmortalWrt master 的内核版本或 iproute2 源码可能已变化，'
+            printf '请查看上方日志中的补丁路径、patch 输出和 .rej 内容。\n\n'
+            printf '处理方式：用 %s 更新补丁，' "\`scripts/update-bbrv3-patches.sh <40 位 commit>\`"
+            printf '在本机重新运行预检，然后提交。\n'
+          } >> "$GITHUB_STEP_SUMMARY"
