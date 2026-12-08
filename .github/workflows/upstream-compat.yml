@@ -67,6 +67,7 @@ jobs:
           bash scripts/show-bbr-version.sh "$OPENWRT_DIR"
 
       - name: 内核与 iproute2 补丁兼容性预检
+        timeout-minutes: 20
         env:
           BBRV3_ENABLED: "true"
           KERNEL_PRECHECK_DOWNLOAD_IPROUTE2: "1"

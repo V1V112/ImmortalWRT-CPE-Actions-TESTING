@@ -157,6 +157,38 @@ for mode in default true false other-device; do
   esac
 done
 
+# 源码树补丁 staging 必须幂等，并能在补丁文件删除后按清单副本撤销。
+repo_dir="$PROJECT_DIR"
+manifest_project="$tmp/manifest-project"
+manifest_openwrt="$tmp/manifest-openwrt"
+mkdir -p "$manifest_project/patches/common/openwrt" "$manifest_openwrt"
+cat > "$manifest_project/patches/common/openwrt/950-manifest-test.patch" <<'PATCH'
+--- /dev/null
++++ b/manifest-test.txt
+@@ -0,0 +1 @@
++manifest-test
+PATCH
+cat > "$manifest_project/patches/common/openwrt/951-manifest-test-second.patch" <<'PATCH'
+--- a/manifest-test.txt
++++ b/manifest-test.txt
+@@ -1 +1,2 @@
+ manifest-test
++second-line
+PATCH
+
+PROJECT_DIR="$manifest_project" bash "$repo_dir/scripts/stage-kernel-patches.sh" "$manifest_openwrt" m28c
+grep -Fxq 'second-line' "$manifest_openwrt/manifest-test.txt" || die "补丁未应用"
+
+PROJECT_DIR="$manifest_project" bash "$repo_dir/scripts/stage-kernel-patches.sh" "$manifest_openwrt" m28c
+grep -Fxq 'second-line' "$manifest_openwrt/manifest-test.txt" || die "重复执行后补丁内容异常"
+[ "$(grep -c '^openwrt-patch' "$manifest_openwrt/.kernel-patches-manifest")" = 2 ] ||
+  die "重复执行后补丁清单记录数异常"
+
+rm "$manifest_project"/patches/common/openwrt/95*-manifest-test*.patch
+PROJECT_DIR="$manifest_project" bash "$repo_dir/scripts/stage-kernel-patches.sh" "$manifest_openwrt" m28c
+[ ! -e "$manifest_openwrt/manifest-test.txt" ] || die "补丁删除后未撤销"
+[ ! -e "$manifest_openwrt/.kernel-patches-manifest.store" ] || die "补丁副本目录未清理"
+
 printf 'KERNEL_TESTING_PATCHVER := 6.12\n' >> "$openwrt/target/linux/rockchip/Makefile"
 printf 'CONFIG_TESTING_KERNEL=y\n' > "$openwrt/.config"
 mkdir "$openwrt/target/linux/generic/backport-6.12"

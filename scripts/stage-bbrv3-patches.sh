@@ -5,6 +5,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/common.sh
 source "$SCRIPT_DIR/common.sh"
+# shellcheck source=scripts/patch-manifest.sh
+source "$SCRIPT_DIR/patch-manifest.sh"
 
 usage() {
   printf '用法: %s [--enable|--disable] <openwrt-dir>\n' "$0"
@@ -45,40 +47,6 @@ export LC_ALL=C
 
 kernel_patchver="$(rockchip_kernel_patchver "$OPENWRT_DIR")"
 
-remove_staged_files() {
-  local kind target
-
-  [ -f "$MANIFEST" ] || return 0
-  while IFS=$'\t' read -r kind target; do
-    [ -n "$kind" ] || continue
-    case "$kind" in
-      copy)
-        if [ -f "$target" ]; then
-          rm -f "$target"
-          log "已移除旧的 BBRv3 补丁：${target#"$OPENWRT_DIR"/}"
-        fi
-        ;;
-      openwrt-patch)
-        if [ -f "$target" ]; then
-          if patch -R -p1 --batch --dry-run -d "$OPENWRT_DIR" < "$target" >/dev/null 2>&1; then
-            if patch -R -p1 --batch -d "$OPENWRT_DIR" < "$target" >/dev/null 2>&1; then
-              log "已撤销源码树补丁：${target#"$PROJECT_DIR"/}"
-            else
-              warn "撤销源码树补丁失败（可能已被手动修改）：${target#"$PROJECT_DIR"/}"
-            fi
-          else
-            warn "无法撤销源码树补丁（可能已被手动修改）：${target#"$PROJECT_DIR"/}"
-          fi
-        fi
-        ;;
-      *)
-        warn "忽略未知的 BBRv3 状态记录：$kind"
-        ;;
-    esac
-  done < "$MANIFEST"
-  rm -f "$MANIFEST"
-}
-
 remove_legacy_patches() {
   local dir="$GENERIC_DIR/backport-$kernel_patchver"
   local legacy
@@ -89,10 +57,6 @@ remove_legacy_patches() {
     rm -f "$legacy"
     warn "已移除旧版 BBRv3 补丁：${legacy#"$OPENWRT_DIR"/}"
   done
-}
-
-record_copy() {
-  printf 'copy\t%s\n' "$1" >> "$MANIFEST"
 }
 
 deploy_copy_dir() {
@@ -123,30 +87,13 @@ deploy_copy_dir() {
       cp "$patch_file" "$dst_file"
       log "已放置 $label 补丁：${dst_file#"$OPENWRT_DIR"/}"
     fi
-    record_copy "$dst_file"
+    patch_manifest_add "$MANIFEST" copy "$dst_file"
     count=$((count + 1))
   done
   log "内核 $kernel_patchver 的 $label 补丁共 $count 个"
 }
 
-apply_tree_patch() {
-  local src="$1"
-  local out
-
-  need_file "$src"
-  if out="$(patch -p1 --batch --forward --dry-run -d "$OPENWRT_DIR" < "$src" 2>&1)"; then
-    patch -p1 --batch --forward -d "$OPENWRT_DIR" < "$src" >/dev/null
-    log "已应用源码树补丁：${src#"$PROJECT_DIR"/}"
-  elif patch -R -p1 --batch --dry-run -d "$OPENWRT_DIR" < "$src" >/dev/null 2>&1; then
-    log "源码树补丁已应用：${src##*/}"
-  else
-    printf '%s\n' "$out" >&2
-    die "无法应用 BBRv3 源码树补丁：${src#"$PROJECT_DIR"/}"
-  fi
-  printf 'openwrt-patch\t%s\n' "$src" >> "$MANIFEST"
-}
-
-remove_staged_files
+patch_manifest_cleanup "$OPENWRT_DIR" "$MANIFEST" "$PROJECT_DIR"
 remove_legacy_patches
 
 if [ "$ENABLED" != true ]; then
@@ -187,7 +134,7 @@ fi
 if [ -d "$src/openwrt" ]; then
   for tree_patch in "$src/openwrt"/*.patch; do
     [ -f "$tree_patch" ] || continue
-    apply_tree_patch "$tree_patch"
+    patch_manifest_apply "$OPENWRT_DIR" "$tree_patch" "$MANIFEST" "BBRv3 源码树"
   done
 fi
 

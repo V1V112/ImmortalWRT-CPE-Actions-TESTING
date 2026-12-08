@@ -18,7 +18,6 @@ export OPENWRT_DIR="$PROJECT_DIR/workdir/immortalwrt-$profile"
 git clone --depth=1 --single-branch --branch master https://github.com/immortalwrt/immortalwrt.git "$OPENWRT_DIR"
 git -C "$OPENWRT_DIR" rev-parse HEAD
 
-chmod +x scripts/*.sh
 scripts/add-feeds.sh "$OPENWRT_DIR"
 cd "$OPENWRT_DIR"
 ./scripts/feeds update -a

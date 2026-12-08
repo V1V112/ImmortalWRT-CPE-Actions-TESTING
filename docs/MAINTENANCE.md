@@ -38,6 +38,14 @@
 - 更新 BBRv3 补丁：`scripts/update-bbrv3-patches.sh <40 位 RK-action commit>`。脚本会更新 `patches/common/bbrv3/provenance.tsv` 并运行校验；加 `--openwrt "$OPENWRT_DIR"` 可顺便部署并预检。
 - 预检通过但内核版本已变化时，仍建议触发一次完整固件构建，确认 kernel-headers 和实际镜像正常。
 
+## 可复现构建
+
+默认配置跟踪上游最新版本：ImmortalWrt 固定拉取 `master`，`feeds/package-sources.conf` 中的单包源码多数跟 `main`/`master`。这适合持续集成，但不同时间的构建内容会变化。需要复现某次构建时：
+
+- 用产物中的 `immortalwrt.commit` 固定 ImmortalWrt 提交，或在自己的分支上改为对应 tag/commit；
+- 把 `feeds/third-party.feeds`、`feeds/custom.feeds` 和 `feeds/package-sources.conf` 中的 ref 改为该次构建使用的 tag 或 40 位 commit；
+- 记录本仓库 commit 和 `patches/common/bbrv3/provenance.tsv`，确保内核补丁一致。
+
 ## 编译失败排查顺序
 
 1. 看“生成 .config 配置”步骤，确认关键包是否被选中。

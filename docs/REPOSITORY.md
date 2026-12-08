@@ -97,7 +97,8 @@ local-packages/<collection>/<package-name>/Makefile
 - `common.sh`：公共函数，如日志、错误退出、路径检测。
 - `add-feeds.sh`：合并 `feeds/*.feeds` 和工作流的 `extra_feeds`，并跳过重复 feed。
 - `prepare-packages.sh`：克隆 `package-sources.conf` 中的单包源码，复制 `local-packages/` 中的本地包，并移除上游冲突包。
-- `stage-kernel-patches.sh` 应用通用和所选设备的 ImmortalWrt 源码树补丁。
+- `stage-kernel-patches.sh` 应用通用和所选设备的 ImmortalWrt 源码树补丁；通过清单实现幂等，切换 profile 或删除补丁时会自动撤销旧补丁。
+- `patch-manifest.sh`：`stage-kernel-patches.sh` 和 `stage-bbrv3-patches.sh` 共享的补丁清单/撤销逻辑。
 - `stage-bbrv3-patches.sh` 按内核版本放置 BBRv3 补丁，幂等清理旧补丁，并支持 `--disable`。
 - `check-kernel-patches.sh` 在编译前解压目标内核源码并应用全部补丁，发现冲突立即终止。
 - `update-bbrv3-patches.sh` 从指定 RK-action 提交提取 BBRv3 补丁、重写 `provenance.tsv` 并运行校验。

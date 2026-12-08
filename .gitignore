@@ -1,9 +1,15 @@
 workdir/
 artifacts/
+.tmp-*/
 *.log
 *.tmp
 .DS_Store
 Thumbs.db
+
+# DeepSeek Harness / MemSearch 本地状态，禁止提交
+.memsearch/
+.dsh/
+.deepseek/
 
 # 允许下面的列表提交
 !files/etc/mosdns/mosdns.log

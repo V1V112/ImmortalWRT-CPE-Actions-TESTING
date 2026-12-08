@@ -197,7 +197,6 @@ jobs:
           EXTRA_FEEDS: ${{ inputs.extra_feeds }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          chmod +x scripts/*.sh
           scripts/add-feeds.sh "$OPENWRT_DIR"
           cd "$OPENWRT_DIR"
           ./scripts/feeds update -a
@@ -218,7 +217,6 @@ jobs:
           CUSTOM_CONFIG_REQUIRED: ${{ inputs.custom_config_required }}
           CUSTOM_CONFIG_TOKEN: ${{ secrets.CUSTOM_CONFIG_TOKEN }}
         run: |
-          chmod +x scripts/prepare-overlay.sh
           scripts/prepare-overlay.sh "$OPENWRT_DIR"
 
       - name: 生成 .config 配置
@@ -261,6 +259,7 @@ jobs:
           make download -j"$(nproc)" || make download -j1 V=s
 
       - name: 内核补丁兼容性预检
+        timeout-minutes: 15
         env:
           BBRV3_ENABLED: ${{ inputs.enable_bbrv3 }}
         run: scripts/check-kernel-patches.sh "$OPENWRT_DIR"
