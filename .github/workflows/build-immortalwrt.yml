@@ -137,7 +137,7 @@ jobs:
 
     steps:
       - name: 拉取当前项目仓库
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: 检查设备选项
         run: |
@@ -175,7 +175,7 @@ jobs:
           printf '## ImmortalWrt master\n\n- 提交 SHA：%s\n' "$sha" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 恢复源码下载缓存
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.OPENWRT_DIR }}/dl
           key: immortalwrt-dl-master-${{ hashFiles('feeds/*.feeds', 'feeds/package-sources.conf') }}
@@ -184,7 +184,7 @@ jobs:
             immortalwrt-dl-
 
       - name: 恢复 ccache 缓存
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.OPENWRT_DIR }}/.ccache
           key: immortalwrt-ccache-master-${{ inputs.profile }}-${{ hashFiles('profiles/**', 'configs/**', 'feeds/**', 'scripts/**', 'patches/**', 'local-packages/**', 'files/**') }}
@@ -317,7 +317,7 @@ jobs:
           find "$out" -type f \( -name "*.buildinfo" -o -name "*.manifest" -o -name "sha256sums" -o -name "*.json" \) | sort
 
       - name: 上传固件
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: immortalwrt-${{ github.run_number }}-${{ inputs.profile }}-master
           path: artifacts/
