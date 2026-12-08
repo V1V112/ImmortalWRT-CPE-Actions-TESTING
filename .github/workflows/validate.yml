@@ -34,7 +34,7 @@ jobs:
 
     steps:
       - name: 拉取当前项目仓库
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: 安装校验依赖
         run: |
