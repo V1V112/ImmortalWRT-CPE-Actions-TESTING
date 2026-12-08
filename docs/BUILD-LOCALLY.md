@@ -7,6 +7,24 @@
 Bash >= 4、GNU make、GNU sed、patch、rsync、libncurses-dev 等依赖齐全。
 macOS 自带的 Bash 3.2 无法运行仓库中部分脚本（例如 ${var,,}）。
 
+## 运行统一校验
+
+在 Linux（或 Bash >= 4 + GNU 工具）环境执行：
+
+```bash
+scripts/run-checks.sh
+```
+
+脚本会依次运行 `bash -n`、ShellCheck、actionlint 和全部 `tests/test-*.sh`。
+本机缺少某个测试的依赖时，可以按文件名跳过：
+
+```bash
+RUN_CHECKS_SKIP="test-photonicat2-packages.sh" scripts/run-checks.sh
+```
+
+需要强制要求 ShellCheck/actionlint 存在时，设置 `REQUIRE_SHELLCHECK=1`、
+`REQUIRE_ACTIONLINT=1`（CI 使用）。
+
 ## 构建步骤
 
 GitHub Actions 中的主要构建步骤等价于：

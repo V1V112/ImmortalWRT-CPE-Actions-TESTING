@@ -46,6 +46,12 @@
 - 把 `feeds/third-party.feeds`、`feeds/custom.feeds` 和 `feeds/package-sources.conf` 中的 ref 改为该次构建使用的 tag 或 40 位 commit；
 - 记录本仓库 commit 和 `patches/common/bbrv3/provenance.tsv`，确保内核补丁一致。
 
+## 本地与 CI 校验
+
+修改脚本、测试或工作流后，运行 `scripts/run-checks.sh`。它会执行 `bash -n`、
+ShellCheck、actionlint 和全部 `tests/test-*.sh`，与 `validate.yml` 使用同一入口。
+缺少依赖时可用 `RUN_CHECKS_SKIP` 跳过指定测试。
+
 ## 编译失败排查顺序
 
 1. 看“生成 .config 配置”步骤，确认关键包是否被选中。

@@ -1,522 +1,227 @@
-# OpenWrt 配置管理 - 私人仓库集成指南
+# 私人配置仓库集成指南
 
-## 概述
+本指南说明如何把 OpenWrt 配置放到私人 Git 仓库，并在构建时与本地 `files/` 合并。
+**本地 `files/` 始终优先级最高**，私人仓库只补充本地没有的文件。
 
-本指南说明如何将 OpenWrt 配置文件管理从本地 `files` 目录迁移到私人仓库，同时保持本地配置的最高优先级。
+## 优先级与流程
 
-## 架构设计
+1. 本地 `files/`（最高）
+2. 私人仓库配置
+3. OpenWrt 默认配置（最低）
 
-### 优先级层次（从高到低）
+构建流程：
 
-1. **本地 `files` 目录**（最高优先级）- 用于覆盖和快速测试
-2. **私人仓库配置** - 用于集中管理和版本控制
-3. **OpenWrt 默认配置**（最低优先级）
-
-### 工作流程
-
-```
-开始构建
-    ↓
-├─→ 拉取私人仓库配置 (可选)
-│   └─→ 合并到临时 files 目录
-│       (本地文件优先级更高，不被覆盖)
-│   
-├─→ 应用内核补丁
-│
-├─→ 执行 overlay staging
-│   (将本地 files 目录复制到 OpenWrt)
-│
-├─→ 生成 .config 配置
-│
-└─→ 编译固件
+```text
+拉取私人仓库（可选）→ 合并到临时 files（本地优先）→ 内核补丁
+→ overlay staging → 生成 .config → 编译
 ```
 
-## 快速开始
+## 5 分钟快速开始
 
-### 第一步：创建私人仓库
+### 1. 创建私人仓库
 
-在 GitHub/Gitee 上创建一个私人仓库用于存储 OpenWrt 配置：
+在 GitHub、Gitee 或自建 Git 服务上创建一个私人仓库，推荐结构：
 
-```bash
-# 示例仓库结构
+```text
 openwrt-configs/
 ├── files/
 │   ├── etc/
 │   │   ├── config/
 │   │   │   ├── network
 │   │   │   ├── firewall
-│   │   │   └── mosdns/
-│   │   │       └── config_custom.yaml
+│   │   │   └── ...
 │   │   ├── mosdns/
-│   │   │   ├── mosdns_custom/
-│   │   │   └── rules/
 │   │   └── smartdns/
-│   │       └── custom.conf
 │   └── usr/
 │       └── bin/
-│           └── custom-scripts/
 ├── README.md
 └── .gitignore
 ```
 
-### 第二步：推送初始配置
+也可以让仓库根目录直接作为 overlay 根目录（即根下直接放 `etc/`、`usr/`）。
+
+### 2. 推送初始配置
 
 ```bash
-# 初始化私人仓库
 git clone <your-private-repo-url> openwrt-configs
 cd openwrt-configs
-mkdir -p files/etc/config
-mkdir -p files/usr/bin
+mkdir -p files/etc/config files/usr/bin
 
-# 从现有项目复制配置（可选）
-cp -r <existing-project>/files/* ./files/
+# 可选：复制当前项目 files/ 中的配置
+cp -r /path/to/project/files/* ./files/
 
-# 提交并推送
 git add .
 git commit -m "initial: add openwrt configurations"
 git push origin main
 ```
 
-### 第三步：获取 GitHub Token
+### 3. 获取访问令牌
 
-如果私人仓库是私密的，需要 GitHub Personal Access Token 用于认证：
+私人仓库需要一个有读取权限的 GitHub Token：
 
-1. 访问 https://github.com/settings/tokens
-2. 点击 "Generate new token"（生成新令牌）→ "Generate new token (classic)"（生成经典令牌）
-3. 配置：
-   - Scopes: 选择 `repo` (完整仓库访问)
-   - 有效期：根据需要选择
-4. 复制生成的 token，稍后会用到
+1. 打开 <https://github.com/settings/tokens>
+2. 生成 **classic token**
+3. 勾选 `repo` scope
+4. 复制生成的 token
 
-### 第四步：配置 GitHub Actions Secret
+### 4. 配置 Actions Secret
 
-在原项目的仓库设置中配置 Secret：
+在项目仓库中打开 **Settings → Secrets and variables → Actions**，新建：
 
-1. 进入项目 → Settings（设置）→ Secrets and variables（密钥和变量）→ Actions
-2. 创建以下 Secret（如果使用私人仓库）：
-   - `CUSTOM_CONFIG_TOKEN`: 粘贴从步骤 3 获得的 token
+```text
+CUSTOM_CONFIG_TOKEN = <上一步的 token>
+```
 
-### 第五步：运行工作流时填写配置源
+### 5. 运行工作流
 
-当前项目的主工作流已内置私人配置仓库支持，不需要再手工修改 YAML。运行 Actions 时填写：
+在主工作流中填写：
 
 | 参数 | 说明 |
 | --- | --- |
-| `custom_config_repo` | 私人配置仓库 URL，例如 `https://github.com/YOUR_USERNAME/openwrt-configs.git` |
-| `custom_config_branch` | 配置仓库分支、标签或可拉取引用，默认 `main` |
-| `custom_config_required` | 设为 `true` 时，私人仓库拉取失败会直接终止构建；默认 `false` 会回退到本地 `files` |
+| `custom_config_repo` | 私人仓库 URL，例如 `https://github.com/USER/openwrt-configs.git` |
+| `custom_config_branch` | 分支、标签或可拉取引用，默认 `main` |
+| `custom_config_required` | `true`：拉取失败立即终止；默认 `false`：回退到本地 `files/` |
 
-私人仓库可以包含 `files/` 目录，也可以让仓库根目录直接作为 overlay 根目录。项目仍会保持本地 `files` 最高优先级。
+主工作流 `build-immortalwrt.yml` 已内置这些输入，不需要修改 YAML。
 
-## 高级配置
-
-### 工作流入口
+## 工作流入口
 
 项目保留两个 Actions 入口：
 
 - `build-immortalwrt.yml`：主构建工作流，也是唯一实际维护的构建实现。
-- `build-immortalwrt-with-private-config.yml`：兼容入口，内部调用主工作流，方便继续从“支持私人配置仓库”的入口运行。
+- `build-immortalwrt-with-private-config.yml`：兼容入口，内部调用主工作流，方便从“支持私人配置仓库”的入口运行。
 
-### 支持多种私人仓库
+两个入口最终执行同一套步骤，配置项完全一致。
 
-脚本支持任何 Git 仓库：
+## 私人仓库的高级用法
 
-- GitHub 私人仓库：`https://github.com/username/repo.git`
-- Gitee 私人仓库：`https://gitee.com/username/repo.git`
-- 自建 GitLab：`https://gitlab.example.com/group/project.git`
-- SSH 地址：`git@github.com:username/repo.git`（需要配置 SSH key）
+### 支持的仓库地址
 
-### 禁用私人仓库配置
+- GitHub：`https://github.com/USER/REPO.git`
+- Gitee：`https://gitee.com/USER/REPO.git`
+- 自建 GitLab：`https://gitlab.example.com/GROUP/PROJECT.git`
+- SSH：`git@github.com:USER/REPO.git`（需要预先配置 SSH key）
 
-如果只想使用本地 `files` 目录，把工作流输入 `custom_config_repo` 留空即可。
+### 禁用私人仓库
 
-## 配置迁移指南
+把 `custom_config_repo` 留空，工作流只使用本地 `files/`。
 
-### 从本地 files 到私人仓库的迁移步骤
+### 多个配置来源
 
-**第 1 阶段：并行运行**（推荐 1-2 周）
+当前脚本只支持一个私人仓库。需要多套配置时，可以在一个仓库里用分支/标签区分，
+或按目录组织后自行调整脚本。
 
-- 保持本地 `files` 目录完整
-- 在私人仓库维护相同的配置副本
-- 本地测试：只用本地 `files`，验证功能
-- GitHub Actions：同时使用私人仓库配置
+## 从本地 files 迁移
 
-**第 2 阶段：逐步迁移**
+推荐分三个阶段：
 
-1. 将稳定配置迁移到私人仓库
-2. 保留实验性配置在本地 `files`
-3. 更新私人仓库的版本号和说明
-
-**第 3 阶段：清理本地 files**（可选）
-
-如果完全迁移到私人仓库，可以：
-
-```bash
-# 保留 files 目录结构，但清空内容
-rm -rf files/etc/*
-rm -rf files/usr/*
-echo ".gitkeep" > files/.gitkeep
-
-git add files/
-git commit -m "chore: archive openwrt configurations to private repo"
-git push
-```
+1. **并行运行（1–2 周）**：本地 `files/` 保持不变，私人仓库维护相同副本；
+   Actions 同时使用私人仓库，确认功能一致。
+2. **逐步迁移**：稳定配置移到私人仓库，实验性配置留在本地 `files/`。
+3. **清理本地（可选）**：确认完全迁移后，清空 `files/` 内容，只保留目录结构。
 
 ## 最佳实践
 
-### 1. 版本控制
+- **版本控制**：在私人仓库打标签，例如 `config-v1.0`，构建时把
+  `custom_config_branch` 填成该标签。
+- **敏感信息**：不要把 WiFi 密码、API key、个人信息直接提交到配置仓库；
+  使用占位符或构建时注入。
+- **定期备份**：把本地 `files/` 同步回私人仓库，保留可回滚的历史。
+- **注释**：在 `network`、`firewall` 等文件里写清用途和修改日期，方便下次接手。
 
-在私人仓库中使用 Git 标签管理配置版本：
+## 本地调试与常用命令
 
-```bash
-# 标记稳定版本
-git tag -a config-v1.0 -m "stable router configuration"
-git push origin config-v1.0
-
-# 在工作流的 custom_config_branch 输入中填写 config-v1.0
-```
-
-### 2. 敏感信息管理
-
-**不要在配置仓库中存储：**
-- WiFi 密码（使用占位符，构建时替换）
-- API 密钥和令牌
-- 个人信息（IP、域名等）
-
-**推荐做法：**
+### 更新私人仓库配置
 
 ```bash
-# 在 files/etc/config/ 中使用占位符
-# network 文件示例
-config interface 'lan'
-    option proto 'static'
-    option ipaddr '192.168.1.1'
-    option netmask '255.255.255.0'
-    # 实际 WiFi 密码在构建时注入
-
-# 在工作流中使用 Secret 替换
-```
-
-### 3. 定期备份
-
-```bash
-# 定期从本地 files 同步到私人仓库
-cd /path/to/openwrt-configs
-cp -r /path/to/ImmortalWRT-M28C-Actions-TESTING/files/* ./
+cd openwrt-configs
+vim files/etc/config/network
 git add .
-git commit -m "sync: update from local build environment"
-git push
+git commit -m "update: network configuration"
+git push origin main
 ```
 
-### 4. 配置文件注释
-
-在配置文件中添加说明：
+### 本地测试拉取
 
 ```bash
-# /files/etc/config/network
-# M28C Router Configuration
-# Updated: 2025-05-23
-# 描述：主要 LAN 配置
+export CUSTOM_CONFIG_REPO_URL="https://github.com/USER/openwrt-configs.git"
+export CUSTOM_CONFIG_BRANCH="main"
+export CUSTOM_CONFIG_TOKEN="<token>"
 
-config interface 'lan'
-    # ...
+mkdir -p /tmp/openwrt-test
+export OPENWRT_DIR="/tmp/openwrt-test"
+
+bash -x scripts/fetch-custom-config.sh \
+  "$OPENWRT_DIR" "$CUSTOM_CONFIG_REPO_URL" "$CUSTOM_CONFIG_BRANCH" "$CUSTOM_CONFIG_TOKEN"
 ```
+
+### 验证本地优先级
+
+在本地 `files/` 和私人仓库放同名但内容不同的文件，执行脚本后本地版本应保留，
+私人仓库版本被跳过。
+
+### 检查 Token
+
+```bash
+curl -H "Authorization: token $TOKEN" \
+  https://api.github.com/repos/$USERNAME/$REPO
+```
+
+能返回仓库信息即 token 有效。
+
+### 查看工作流日志
+
+Actions → 选择运行记录 → 查看 “正在从私人仓库拉取配置...” 附近的输出。
 
 ## 故障排查
 
-### 问题 1：拉取私人仓库失败
+### 拉取私人仓库失败
 
-**错误信息：**
-```
-错误: 拉取配置失败。请检查:
-  1. 仓库 URL 是否正确
-  2. 分支名称是否存在
-  3. 令牌是否有效（如果使用私有仓库）
-```
+按顺序检查：
 
-**解决方案：**
+1. 仓库 URL 是否正确（本地 `git clone` 能否成功）；
+2. 分支/标签是否存在；
+3. `CUSTOM_CONFIG_TOKEN` 是否已配置、是否过期、是否包含 `repo` scope；
+4. 私人仓库是否真的包含 `files/` 或 overlay 根目录。
 
-1. 验证仓库 URL：
-   ```bash
-   git clone <repo-url> /tmp/test-clone
-   ```
+### 本地 files 被私人仓库覆盖
 
-2. 检查 GitHub Secret 配置：
-   - 确认 `CUSTOM_CONFIG_TOKEN` 已设置
-   - 验证 token 有效（未过期）
-   - 检查 token 权限包含 `repo` scope
+正常情况下 `fetch-custom-config.sh` 会先检查目标文件是否存在，存在则跳过。
+可运行 `bash -x scripts/prepare-overlay.sh <openwrt-dir>` 查看实际复制顺序。
 
-3. 检查分支名称是否正确
+### Permission denied
 
-### 问题 2：本地 files 文件被覆盖
-
-**症状：** 本地配置被私人仓库配置覆盖
-
-**原因：** 脚本逻辑反转
-
-**解决方案：** 检查 `fetch-custom-config.sh` 中的优先级逻辑：
+检查本地 `files/` 权限，并用 `bash -x` 运行脚本定位具体文件：
 
 ```bash
-# 正确的逻辑：存在则跳过
-if [ -f "$dst_file" ]; then
-  echo "跳过 $rel_path (本地文件优先级更高)"
-else
-  cp "$src_file" "$dst_file"
-fi
-```
-
-### 问题 3：权限错误
-
-**错误信息：** `Permission denied` 或 `Cannot remove`
-
-**解决方案：**
-
-```bash
-# 在本地调试环境中运行
-bash -x scripts/prepare-overlay.sh /path/to/openwrt
-
-# 检查文件权限
 ls -la files/
+bash -x scripts/prepare-overlay.sh /path/to/openwrt
 ```
 
-### 问题 4：/usr/bin 中的二进制无法正确识别
+### /usr/bin 二进制识别异常
 
-**症状：**
-- 压缩包未被解压，直接被复制到固件
-- 错误的架构版本被选中（如选了 ARM 而不是 aarch64）
-- 脚本执行失败，显示“未找到可执行二进制或脚本”
+压缩包未解压、选错架构、脚本未执行等问题，见
+[/usr/bin 二进制文件处理指南](USR-BIN-BINARY-HANDLING.md)。
 
-**原因：**
-1. 压缩包内文件格式不被识别（不是 ELF 二进制或脚本）
-2. 所有候选文件评分都是负数（文档、配置等）
-3. 压缩包损坏或格式不支持
+## 常见问题
 
-**解决方案：**
+**Q：能同时使用多个私人仓库吗？**
+A：当前只支持一个。可以在单仓库里用目录或分支区分多套配置。
 
-1. **验证压缩包内容：**
-   ```bash
-   # 查看压缩包结构
-   tar -tzf your-app.tar.gz
-   
-   # 检查文件类型
-   file your-app-aarch64
-   unzip -l your-app.zip
-   ```
+**Q：私人仓库的更新什么时候生效？**
+A：下一次运行工作流时立即生效。
 
-2. **确保包含有效的可执行文件：**
-   ```bash
-   # 验证是否为 ELF 二进制
-   file /path/to/binary
-   # 应该显示: ELF 64-bit LSB executable, ARM aarch64...
-   
-   # 或验证是否为脚本
-   head -c 2 /path/to/script
-   # 应该显示 shebang: #!/
-   ```
+**Q：如何恢复为只用本地 files？**
+A：把 `custom_config_repo` 留空。
 
-3. **避免在压缩包中包含不必要的文件：**
-   ```bash
-   # 不好的做法（会导致多个候选，可能选错）
-   app.tar.gz
-   ├── README.md           # 会被自动忽略
-   ├── LICENSE
-   ├── app-arm
-   ├── app-aarch64
-   └── app-x86_64          # 得分低，但不会完全排除
-   
-   # 好的做法（只包含需要的二进制）
-   app.tar.gz
-   ├── app-arm
-   └── app-aarch64
-   ```
-
-4. **调试脚本评分过程：**
-   ```bash
-   # 启用详细输出
-   bash -x scripts/fetch-custom-config.sh \
-     /path/to/openwrt \
-     https://github.com/your/repo.git \
-     main \
-     your_token
-   
-   # 查看输出中的"评分"部分来诊断问题
-   ```
-
-5. **参考完整指南：**
-   - 详见 [/usr/bin 二进制文件智能处理指南](./USR-BIN-BINARY-HANDLING.md)
-
-## 脚本参考
-
-### /usr/bin 二进制文件智能识别
-
-> **新功能**（v1.1.0+）：智能处理 `/usr/bin` 目录下的压缩二进制文件
-
-#### 支持的场景
-
-1. **压缩包自动解压**（.tar.gz, .tar.xz, .tar.bz2, .tar.zst, .zip 等）
-2. **智能二进制评分**（基于文件类型、架构、名称等）
-3. **自动架构选择**（优先 aarch64 > arm > 其他）
-4. **目录递归扫描**（支持多层目录结构）
-
-#### 工作原理
-
-当 `fetch-custom-config.sh` 处理私人仓库配置时：
-
-```
-对于 /usr/bin 下的每个文件/目录：
-
-1. 如果是压缩包 (.tar.gz 等)
-   ├─ 解压到临时目录
-   ├─ 扫描所有文件并评分
-   └─ 安装评分最高的二进制
-
-2. 如果是目录
-   ├─ 递归扫描目录中的文件
-   └─ 安装评分最高的二进制
-
-3. 如果是普通文件
-   ├─ 直接复制
-   └─ 设置执行权限 (755)
-
-4. 保留本地优先级
-   └─ 本地 /usr/bin 中已存在的文件不被覆盖
-```
-
-#### 评分系统
-
-| 因素 | 分数 |
-|------|------|
-| **文件类型** | |
-| ELF 二进制 | +100 |
-| 脚本 (shebang #!) | +65 |
-| 其他脚本 | +55 |
-| **架构** (ELF 文件) | |
-| aarch64/arm64 | +45 |
-| arm | +20 |
-| x86/amd64 | -80 |
-| **特征** | |
-| 文件名匹配提示 | +35 |
-| 无扩展名 | +8 |
-| 可执行权限 | +5 |
-| 路径含 linux | +10 |
-| 路径含 aarch64/arm64 | +25 |
-
-#### 示例
-
-**私人仓库结构：**
-```
-files/usr/bin/
-├── app1.tar.gz           # 包含多个架构版本
-│   ├── app1-aarch64
-│   ├── app1-arm
-│   └── README
-└── app2/                 # 目录格式
-    ├── app2-aarch64
-    └── app2-arm
-```
-
-**编译结果：**
-```
-/usr/bin/
-├── app1-aarch64          # 默认保留选中候选文件名
-└── app2-aarch64
-```
-
-如需安装为 `/usr/bin/app1` 和 `/usr/bin/app2`，可设置 `OVERLAY_BIN_NAME_MODE=preferred`。
-
-#### 详细文档
-
-参考 [/usr/bin 二进制文件智能处理指南](./USR-BIN-BINARY-HANDLING.md) 获取完整说明。
-
----
-
-### fetch-custom-config.sh
-
-从私人仓库拉取配置文件。
-
-**用法：**
-```bash
-scripts/fetch-custom-config.sh <openwrt-dir> <repo-url> [branch] [token]
-```
-
-**参数：**
-- `openwrt-dir`: OpenWrt 源码目录
-- `repo-url`: 私人仓库 URL
-- `branch`: 分支名称（默认：main）
-- `token`: 认证令牌（可选，私人仓库必需）
-
-**返回值：**
-- `0`: 成功
-- `1`: 失败（仓库不存在或认证失败）
-
-### prepare-overlay.sh
-
-综合脚本，支持拉取私人仓库后执行标准 overlay 操作。
-
-**用法：**
-```bash
-scripts/prepare-overlay.sh <openwrt-dir>
-```
-
-**环境变量：**
-- `CUSTOM_CONFIG_REPO_URL`: 私人仓库 URL（可选）
-- `CUSTOM_CONFIG_BRANCH`: 分支名称（默认：main）
-- `CUSTOM_CONFIG_TOKEN`: 认证令牌（可选）
-- `CUSTOM_CONFIG_REQUIRED`: 拉取失败时是否终止构建（默认：false）
-
-## 示例配置
-
-### 示例 1：完整的 GitHub Actions 配置
-
-参考 [GitHub Actions 工作流示例](#)
-
-### 示例 2：本地测试
-
-```bash
-# 在本地克隆项目
-git clone <project-url> ImmortalWRT-M28C-Actions-TESTING
-cd ImmortalWRT-M28C-Actions-TESTING
-
-# 模拟拉取私人配置（需要已配置的私人仓库）
-CUSTOM_CONFIG_REPO_URL="https://github.com/YOUR_USERNAME/openwrt-configs.git"
-CUSTOM_CONFIG_BRANCH="main"
-CUSTOM_CONFIG_TOKEN="your_token_here"
-
-# 创建 OpenWrt 目录用于测试
-mkdir -p /tmp/openwrt-test/workdir/immortalwrt
-export OPENWRT_DIR="/tmp/openwrt-test/workdir/immortalwrt"
-
-# 执行脚本
-scripts/fetch-custom-config.sh "$OPENWRT_DIR" "$CUSTOM_CONFIG_REPO_URL" "$CUSTOM_CONFIG_BRANCH" "$CUSTOM_CONFIG_TOKEN"
-```
-
-## 常见问题 (FAQ)
-
-### Q: 能否同时使用多个私人仓库？
-
-A: 当前脚本仅支持单一私人仓库。如需多个源，可以：
-1. 在私人仓库中按目录组织（如 `files/v1/`, `files/v2/`）
-2. 修改脚本以支持多仓库（见进阶开发指南）
-
-### Q: 私人仓库的更新多久生效？
-
-A: 在下次运行 GitHub Actions 工作流时立即生效。
-
-### Q: 如何恢复到仅使用本地 files？
-
-A: 在工作流中移除 `CUSTOM_CONFIG_REPO_URL` 的设置，工作流将跳过私人仓库拉取。
-
-### Q: Token 泄露了怎么办？
-
-A: 立即访问 https://github.com/settings/tokens 删除该 token，并重新生成新 token。
+**Q：Token 泄露了怎么办？**
+A：立即到 GitHub Token 设置中删除并重新生成，同时更新 Actions Secret。
 
 ## 相关文档
 
-- [OpenWrt 官方文档](https://openwrt.org)
+- [/usr/bin 二进制文件处理指南](USR-BIN-BINARY-HANDLING.md)
+- [BBRv3 集成与维护](BBRV3.md)
+- [维护说明](MAINTENANCE.md)
+- [仓库结构说明](REPOSITORY.md)
+- [文档索引](README.md)
 - [ImmortalWrt 项目](https://immortalwrt.org)
-- [GitHub Actions 文档](https://docs.github.com/en/actions)
-
----
-
-**最后更新：** 2025-05-23  
-**作者：** OpenWrt 配置管理脚本

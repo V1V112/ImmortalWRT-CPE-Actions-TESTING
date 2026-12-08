@@ -28,9 +28,9 @@ permissions:
 
 jobs:
   validate:
-    name: Bash 与 overlay 校验
+    name: 统一校验
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - name: 拉取当前项目仓库
@@ -39,61 +39,27 @@ jobs:
       - name: 安装校验依赖
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck file tar gzip git rsync jq patch lua5.1
+          sudo apt-get install -y shellcheck file tar gzip git rsync jq patch lua5.1 curl
 
-      - name: Bash 语法检查
+      - name: 安装 actionlint
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
         run: |
-          find scripts tests -type f -name '*.sh' -print0 \
-            | xargs -0 -n 1 bash -n
+          set -euo pipefail
+          case "$(uname -m)" in
+            x86_64) arch=amd64 ;;
+            aarch64|arm64) arch=arm64 ;;
+            *) echo "不支持的架构：$(uname -m)"; exit 1 ;;
+          esac
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_${arch}.tar.gz"
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP/bin" actionlint
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/actionlint" --version
 
-      - name: ShellCheck
-        run: |
-          find scripts tests -type f -name '*.sh' -print0 \
-            | xargs -0 shellcheck -x
-
-      - name: /usr/bin overlay 回归测试
-        run: |
-          bash tests/test-usr-bin.sh
-
-      - name: 双设备 MT5700M 软件包与配置校验
-        run: |
-          bash tests/test-mt5700m-selection.sh
-
-      - name: 光影猫二代套件源码接入校验
-        run: |
-          fixture="$(mktemp -d)"
-          trap 'rm -rf "$fixture"' EXIT
-          project="$fixture/project"
-          openwrt="$fixture/immortalwrt"
-          mkdir -p "$project/feeds" "$project/local-packages"
-          mkdir -p "$openwrt/package/utils/pcat-manager"
-          printf 'PKG_NAME:=pcat-manager\n' > "$openwrt/package/utils/pcat-manager/Makefile"
-          packages=(pcat-manager pcat2-display-mini luci-app-photonicat2)
-          for package in "${packages[@]}"; do
-            mkdir -p "$openwrt/package/local/$package"
-            awk -v package="$package" '$1 == package { print; count++ } END { exit count != 1 }' \
-              feeds/package-sources.conf >> "$project/feeds/package-sources.conf"
-          done
-          PROJECT_DIR="$project" SMARTDNS_PREBUILT_AUTO_UPDATE=0 bash scripts/prepare-packages.sh "$openwrt"
-          test ! -e "$openwrt/package/utils/pcat-manager"
-          for package in "${packages[@]}"; do
-            test ! -e "$openwrt/package/local/$package"
-            test -f "$openwrt/package/custom/$package/Makefile"
-          done
-          lua5.1 "$openwrt/package/custom/luci-app-photonicat2/root/usr/libexec/rpcd/photonicat2" list \
-            | jq -e 'has("display_settings") and has("display_preview")
-                and has("power_status") and has("power_policy") and has("device_controls")'
-          test -f "$openwrt/package/custom/luci-app-photonicat2/htdocs/luci-static/resources/view/photonicat2-power.js"
-          test -f "$openwrt/package/custom/pcat-manager/patches/020-confirm-power-controls.patch"
-
-      - name: 设备补丁与镜像校验回归测试
-        run: |
-          bash tests/test-device-build.sh
-
-      - name: BBRv3 补丁来源与内容校验
-        run: |
-          bash tests/test-bbrv3-patches.sh
-
-      - name: SmartDNS 预编译包 latest 与分页更新校验
-        run: |
-          bash tests/test-smartdns-prebuilt-update.sh
+      - name: 运行统一校验
+        env:
+          REQUIRE_SHELLCHECK: "1"
+          REQUIRE_ACTIONLINT: "1"
+        run: scripts/run-checks.sh

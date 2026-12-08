@@ -10,7 +10,7 @@
 - `build-immortalwrt.yml`：主工作流，也是唯一的实际构建实现。负责检查设备选项、释放磁盘空间、安装依赖、拉取 ImmortalWrt `master` 并记录提交 SHA、恢复 `dl` 与 `ccache` 缓存、合并 feeds、准备软件包、应用补丁、注入 overlay、生成 `.config`、下载源码、编译固件并上传构建产物。
 - `build-immortalwrt-with-private-config.yml`：兼容入口。它保留“支持私人配置仓库”的手动运行入口，但内部调用 `build-immortalwrt.yml`，避免维护两份构建步骤。
 - `upstream-compat.yml`：每周一次的上游兼容性巡检。克隆 ImmortalWrt master，部署 BBRv3 补丁并运行完整内核预检；也可在 Actions 页面手动触发。
-- `validate.yml`：轻量校验工作流。运行 Bash 语法检查、ShellCheck、`/usr/bin` overlay、双设备 MT5700M 配置、补丁隔离、BBRv3 来源/内容校验、镜像型号校验和 SmartDNS 更新测试。
+- `validate.yml`：轻量校验工作流。安装 ShellCheck 和 actionlint 后，调用 `scripts/run-checks.sh` 执行统一校验。
 
 ## `configs/`
 
@@ -92,9 +92,10 @@ local-packages/<collection>/<package-name>/Makefile
 
 ## `scripts/`
 
-保存工作流调用的脚本。
+保存工作流调用的脚本。本地和 CI 的统一校验入口是 `scripts/run-checks.sh`。
 
 - `common.sh`：公共函数，如日志、错误退出、路径检测。
+- `run-checks.sh`：统一校验入口，依次执行 `bash -n`、ShellCheck、actionlint 和 `tests/test-*.sh`。
 - `add-feeds.sh`：合并 `feeds/*.feeds` 和工作流的 `extra_feeds`，并跳过重复 feed。
 - `prepare-packages.sh`：克隆 `package-sources.conf` 中的单包源码，复制 `local-packages/` 中的本地包，并移除上游冲突包。
 - `stage-kernel-patches.sh` 应用通用和所选设备的 ImmortalWrt 源码树补丁；通过清单实现幂等，切换 profile 或删除补丁时会自动撤销旧补丁。

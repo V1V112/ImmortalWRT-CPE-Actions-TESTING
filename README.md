@@ -114,8 +114,7 @@ immortalwrt-<run_number>-<profile>-master
 - [docs/BBRV3.md](docs/BBRV3.md)：BBRv3 集成、预检、上游巡检与补丁更新
 - [docs/BUILD-LOCALLY.md](docs/BUILD-LOCALLY.md)：本地复现构建
 - [docs/CUSTOMIZE.md](docs/CUSTOMIZE.md)：软件包、feed 与源码定制
-- [docs/QUICK-START.md](docs/QUICK-START.md)：私人配置仓库快速开始
-- [docs/PRIVATE-REPO-INTEGRATION.md](docs/PRIVATE-REPO-INTEGRATION.md)：私人配置仓库完整指南
+- [docs/PRIVATE-REPO-INTEGRATION.md](docs/PRIVATE-REPO-INTEGRATION.md)：私人配置仓库快速开始、完整指南与故障排查
 - [docs/MAINTENANCE.md](docs/MAINTENANCE.md)：维护说明
 - [docs/archive/](docs/archive/)：历史文档（v1.1.0 及更早，不再更新）
 
@@ -133,6 +132,7 @@ immortalwrt-<run_number>-<profile>-master
 - 追加原始 Kconfig：编辑 `configs/custom.config`。
 - BBRv3 补丁更新：`scripts/update-bbrv3-patches.sh <commit>`，详见 [docs/BBRV3.md](docs/BBRV3.md)。
 - 上游兼容性巡检：`.github/workflows/upstream-compat.yml`，每周自动运行一次，也可手动触发。
+- 本地/CI 统一校验：`scripts/run-checks.sh`。
 
 ## 参考项目
 

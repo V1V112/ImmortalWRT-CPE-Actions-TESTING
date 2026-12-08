@@ -9,11 +9,9 @@
 | [BUILD-LOCALLY.md](BUILD-LOCALLY.md) | 本地复现构建步骤与环境要求 |
 | [CUSTOMIZE.md](CUSTOMIZE.md) | 软件包、feed、单包源码定制 |
 | [BBRV3.md](BBRV3.md) | BBRv3 集成、预检、上游巡检与补丁更新 |
-| [QUICK-START.md](QUICK-START.md) | 私人配置仓库快速开始 |
-| [PRIVATE-REPO-INTEGRATION.md](PRIVATE-REPO-INTEGRATION.md) | 私人配置仓库完整集成指南 |
+| [PRIVATE-REPO-INTEGRATION.md](PRIVATE-REPO-INTEGRATION.md) | 私人配置仓库快速开始、完整指南与故障排查 |
 | [MAINTENANCE.md](MAINTENANCE.md) | 维护说明与目录职责 |
-| [USR-BIN-BINARY-HANDLING.md](USR-BIN-BINARY-HANDLING.md) | /usr/bin 二进制处理完整指南 |
-| [USR-BIN-QUICK-REFERENCE.md](USR-BIN-QUICK-REFERENCE.md) | /usr/bin 二进制处理快速参考 |
+| [USR-BIN-BINARY-HANDLING.md](USR-BIN-BINARY-HANDLING.md) | /usr/bin 二进制处理指南（含快速参考、评分与故障排查） |
 
 ## 历史文档
 
