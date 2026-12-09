@@ -143,3 +143,9 @@ luci-i18n-mosdns-zh-cn
 v2ray-geoip
 v2ray-geosite
 v2dat
+
+# Samba4 SMB 文件共享（不内置 LuCI 管理界面）
+samba4-server
+samba4-utils
+-luci-app-samba4
+-luci-i18n-samba4-zh-cn
