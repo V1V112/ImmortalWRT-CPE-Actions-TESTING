@@ -45,6 +45,11 @@ cd "$PROJECT_DIR"
 scripts/prepare-packages.sh "$OPENWRT_DIR"
 scripts/apply-compile-optimizations.sh "$OPENWRT_DIR"
 ENABLE_WIFI_INIT_FIX=true scripts/stage-kernel-patches.sh "$OPENWRT_DIR" "$profile"
+
+# 可选：构建期注入 Cloudflare DDNS Token（详见 PRIVATE-REPO-INTEGRATION.md）
+export DDNS_CF_API_TOKEN='<Cloudflare API Token>'
+export BUILD_SECRETS_REQUIRED=true
+
 scripts/prepare-overlay.sh "$OPENWRT_DIR"
 scripts/generate-config.sh "$OPENWRT_DIR" "profiles/$profile"
 make -C "$OPENWRT_DIR" defconfig

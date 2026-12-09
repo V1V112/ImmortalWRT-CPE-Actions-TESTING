@@ -30,6 +30,12 @@ on:
         default: false
         type: boolean
 
+      require_build_secrets:
+        description: "构建期密钥（如 Cloudflare DDNS Token）缺失时是否终止构建"
+        required: true
+        default: true
+        type: boolean
+
       extra_feeds:
         description: "可选：额外 feeds 源，每行一个 src-git 配置"
         required: false
@@ -80,6 +86,7 @@ jobs:
       custom_config_repo: ${{ inputs.custom_config_repo }}
       custom_config_branch: ${{ inputs.custom_config_branch }}
       custom_config_required: ${{ inputs.custom_config_required }}
+      require_build_secrets: ${{ inputs.require_build_secrets }}
       extra_feeds: ${{ inputs.extra_feeds }}
       extra_packages: ${{ inputs.extra_packages }}
       extra_config: ${{ inputs.extra_config }}
@@ -89,3 +96,4 @@ jobs:
       enable_bbrv3: ${{ inputs.enable_bbrv3 }}
     secrets:
       CUSTOM_CONFIG_TOKEN: ${{ secrets.CUSTOM_CONFIG_TOKEN }}
+      DDNS_CF_API_TOKEN: ${{ secrets.DDNS_CF_API_TOKEN }}

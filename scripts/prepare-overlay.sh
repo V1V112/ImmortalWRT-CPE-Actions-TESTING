@@ -8,6 +8,8 @@
 #   CUSTOM_CONFIG_BRANCH: 私人配置仓库分支，默认: main
 #   CUSTOM_CONFIG_TOKEN: GitHub/Gitee Token，用于私有仓库认证 (可选)
 #   CUSTOM_CONFIG_REQUIRED: 私人配置拉取失败时是否终止构建，默认: false
+#   DDNS_CF_API_TOKEN: 构建期注入的 Cloudflare API Token (可选，见 configs/build-secrets.conf)
+#   BUILD_SECRETS_REQUIRED: 占位符存在但密钥缺失时是否终止，默认: false
 #
 # 用法: prepare-overlay.sh <openwrt-dir>
 
@@ -52,6 +54,12 @@ ROOT_HOME="$OPENWRT_DIR/files/root"
 if [ -d "$ROOT_HOME" ]; then
   find "$ROOT_HOME" -type f -name '*.sh' -exec chmod a+x {} +
   log "已为 /root 下的 .sh 文件添加可执行权限"
+fi
+
+# 合并完成后再注入构建期密钥，这样无论配置来自本地 files/ 还是私人仓库，
+# 最终进入固件的都是真实密钥。清单见 configs/build-secrets.conf。
+if [ -f "$PROJECT_DIR/configs/build-secrets.conf" ]; then
+  bash "$SCRIPT_DIR/inject-secrets.sh" "$OPENWRT_DIR"
 fi
 
 log "Overlay 准备完成"

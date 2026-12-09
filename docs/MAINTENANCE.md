@@ -32,6 +32,8 @@
 
 使用私人配置仓库：运行工作流时填写 `custom_config_repo` 和 `custom_config_branch`。如果缺少私人配置就不应继续构建，把 `custom_config_required` 设为 `true`。
 
+构建期密钥：私人配置仓库只保留占位符，真实值放本仓库 Actions Secret；占位符映射维护在 `configs/build-secrets.conf`，由 `scripts/inject-secrets.sh` 在 overlay 合并后注入。工作流参数 `require_build_secrets` 默认 `true`，占位符存在但 Secret 缺失时会终止构建。
+
 ## 上游变化与 BBRv3
 
 - `upstream-compat.yml` 每周一自动克隆 ImmortalWrt master 并运行内核/iproute2 补丁预检；也可在 Actions 页面手动触发。失败时按步骤摘要的提示更新 BBRv3 补丁。

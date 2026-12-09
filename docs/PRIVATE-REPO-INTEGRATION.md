@@ -84,6 +84,9 @@ CUSTOM_CONFIG_TOKEN = <上一步的 token>
 
 主工作流 `build-immortalwrt.yml` 已内置这些输入，不需要修改 YAML。
 
+如果私人配置里包含 Cloudflare DDNS Token 等占位符，还需要按下一节配置
+`DDNS_CF_API_TOKEN` Secret，否则默认会终止构建。
+
 ## 工作流入口
 
 项目保留两个 Actions 入口：
@@ -92,6 +95,103 @@ CUSTOM_CONFIG_TOKEN = <上一步的 token>
 - `build-immortalwrt-with-private-config.yml`：兼容入口，内部调用主工作流，方便从“支持私人配置仓库”的入口运行。
 
 两个入口最终执行同一套步骤，配置项完全一致。
+
+## 构建期注入密钥（Cloudflare DDNS 示例）
+
+私人配置仓库只保存占位符，真实密钥放在本仓库的 Actions Secret 中。构建时
+`scripts/inject-secrets.sh` 会在 overlay 合并完成之后、生成 `.config` 之前，
+把 `configs/build-secrets.conf` 中声明的环境变量写入构建目录的
+`$OPENWRT_DIR/files/...`。最终烧进固件的是真实密钥，启动后不需要再手工替换，
+密钥也不会进入任何一个 Git 仓库。
+
+### 1. 私人仓库保留占位符
+
+仓库根目录直接作为 overlay 时，文件是 `etc/config/ddns`；使用 `files/` 结构时是
+`files/etc/config/ddns`。两种结构都可以，占位符内容保持一致即可：
+
+```text
+config service 'cpe_ipv6'
+	option enabled '1'
+	option service_name 'cloudflare.com-v4'
+	option lookup_host 'cpe.sharedrive.top'
+	option domain 'cpe@sharedrive.top'
+	option username 'Bearer'
+	option password '填写 CloudFlare API Token令牌'
+	...
+```
+
+`password` 字段里的 `填写 CloudFlare API Token令牌` 必须与
+`configs/build-secrets.conf` 中的占位符逐字一致（包括全角字符）。
+
+### 2. 创建 Cloudflare API Token
+
+Cloudflare Dashboard → My Profile → API Tokens → Create Token，选择
+**Edit zone DNS** 模板，Zone Resources 只勾选需要的域名（例如 `sharedrive.top`）。
+不要使用 Global API Key，也不要把 Token 权限放大到所有 Zone。
+
+### 3. 添加 Actions Secret
+
+本仓库 **Settings → Secrets and variables → Actions → New repository secret**：
+
+```text
+DDNS_CF_API_TOKEN = <Cloudflare API Token>
+```
+
+名称必须与 `configs/build-secrets.conf` 第一列一致。两个构建入口都会读取它。
+
+### 4. 运行构建
+
+`require_build_secrets` 默认为 `true`：只要 overlay 中存在占位符、但没有配置
+对应 Secret，构建就会直接失败，避免把无效的 DDNS 配置烧进固件。确实想带着
+占位符构建时，把它设为 `false`。
+
+注入成功的日志和 Actions 摘要类似：
+
+```text
+==> 已注入 DDNS_CF_API_TOKEN → etc/config/ddns（1 处）
+```
+
+日志只显示变量名、目标文件和替换次数，不会输出密钥内容；脚本还会向
+GitHub Actions 发送 `::add-mask::`，防止后续步骤意外打印真实值。
+
+### 5. 本地构建
+
+```bash
+export DDNS_CF_API_TOKEN='<Cloudflare API Token>'
+export BUILD_SECRETS_REQUIRED=true   # 可选，本地默认 false
+scripts/prepare-overlay.sh "$OPENWRT_DIR"
+```
+
+### 6. 增加其它密钥
+
+1. 在私人仓库的配置文件中写一个唯一的占位符；
+2. 在 `configs/build-secrets.conf` 追加一行
+   `环境变量名|overlay 相对路径|占位符`；
+3. 在本仓库添加同名 Actions Secret；
+4. 在主工作流“放置自定义 overlay 文件并注入构建期密钥”步骤的 `env` 中补一行
+   `环境变量名: ${{ secrets.环境变量名 }}`。目前工作流只传入了
+   `DDNS_CF_API_TOKEN`，其它变量需要显式补充。
+
+### 安全说明
+
+- 密钥会被写入固件镜像，拿到镜像的人可以解包读取。仓库和构建产物必须保持私有，
+  不要把固件发给不受信任的人；Artifact 保留时间建议尽量短。
+- Cloudflare Token 只授予必要权限（单个/少量 Zone 的 DNS 编辑），不要使用全局 API Key。
+- 如果真实 Token 曾经提交到任何仓库（包括私人仓库的历史提交），先在 Cloudflare 轮换，
+  再改用占位符；旧提交里仍然能读到旧 Token。
+- 怀疑泄露时立即在 Cloudflare 撤销并重新生成 Token，更新 Actions Secret 后重新编译；
+  已刷机的设备不会自动更新，需要重新刷入新固件。
+- 注入只修改 `workdir/` 下的构建目录，不会写回 Git 工作区；私人仓库里的占位符可以
+  长期保留。
+
+### 注入没有生效
+
+- 检查占位符是否逐字一致，尤其是 `CloudFlare` 的大小写和全角字符；
+- 清单中的路径是 overlay 相对路径，应写 `etc/config/ddns`，不要写
+  `files/etc/config/ddns`；
+- 如果本地 `files/` 也有同名文件，它优先级最高，但注入仍然作用于最终 overlay，
+  不受影响；
+- 日志出现“没有找到……对应的占位符”通常表示已经替换过，或占位符不一致。
 
 ## 私人仓库的高级用法
 
@@ -125,7 +225,7 @@ CUSTOM_CONFIG_TOKEN = <上一步的 token>
 - **版本控制**：在私人仓库打标签，例如 `config-v1.0`，构建时把
   `custom_config_branch` 填成该标签。
 - **敏感信息**：不要把 WiFi 密码、API key、个人信息直接提交到配置仓库；
-  使用占位符或构建时注入。
+  使用占位符，再由构建期注入真实值（见上文“构建期注入密钥”）。
 - **定期备份**：把本地 `files/` 同步回私人仓库，保留可回滚的历史。
 - **注释**：在 `network`、`firewall` 等文件里写清用途和修改日期，方便下次接手。
 

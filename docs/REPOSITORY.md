@@ -14,9 +14,10 @@
 
 ## `configs/`
 
-保存额外 Kconfig 配置。
+保存额外 Kconfig 配置和构建期密钥映射。
 
 - `custom.config`：追加到 profile 配置之后的原始 `.config` 片段。适合放无法写成软件包名的配置项。
+- `build-secrets.conf`：构建期密钥占位符映射，格式为 `环境变量名|overlay 相对路径|占位符`。真实值来自 Actions Secret 或本地环境变量，由 `scripts/inject-secrets.sh` 在 overlay 合并后注入，不会提交到仓库。
 
 ## `docs/`
 
@@ -106,5 +107,8 @@ local-packages/<collection>/<package-name>/Makefile
 - `show-bbr-version.sh` 检测并对比补丁阶段与编译后的 `BBR_VERSION`。
 - `validate-build.sh` 核对 `make defconfig` 后的设备、关键软件包、BBR 内核配置，以及上传前的镜像型号和 SHA256。
 - `stage-overlay.sh`：把 `files/` 注入 ImmortalWrt 的 rootfs overlay，并特殊处理 `files/usr/bin/`。
+- `fetch-custom-config.sh`：拉取私人配置仓库，把其中的 overlay 文件补充到 ImmortalWrt 的 `files/`，本地同名文件优先。
+- `prepare-overlay.sh`：依次执行本地 overlay、私人仓库合并、`/root` 脚本权限修正和构建期密钥注入。
+- `inject-secrets.sh`：按 `configs/build-secrets.conf` 把环境变量中的真实密钥写入构建目录的 overlay 文件；支持 `BUILD_SECRETS_REQUIRED` 严格模式和 Actions 日志屏蔽。
 - `overlay-bin-common.sh`：`stage-overlay.sh` 和 `fetch-custom-config.sh` 共享的 `/usr/bin` 二进制、脚本和压缩包识别逻辑。
 - `generate-config.sh` 按通用配置、设备配置、`extra_packages`、`configs/custom.config`、`extra_config` 的顺序合并，后面的配置可覆盖前面的同名项。

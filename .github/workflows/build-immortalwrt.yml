@@ -30,6 +30,12 @@ on:
         default: false
         type: boolean
 
+      require_build_secrets:
+        description: "构建期密钥（如 Cloudflare DDNS Token）缺失时是否终止构建"
+        required: true
+        default: true
+        type: boolean
+
       extra_feeds:
         description: "可选：额外 feeds 源，每行一个 src-git 配置"
         required: false
@@ -87,6 +93,10 @@ on:
         required: false
         type: boolean
         default: false
+      require_build_secrets:
+        required: false
+        type: boolean
+        default: true
       extra_feeds:
         required: false
         type: string
@@ -117,6 +127,8 @@ on:
         default: true
     secrets:
       CUSTOM_CONFIG_TOKEN:
+        required: false
+      DDNS_CF_API_TOKEN:
         required: false
 
 permissions:
@@ -210,12 +222,14 @@ jobs:
           ENABLE_WIFI_INIT_FIX: ${{ inputs.enable_wifi_init_fix }}
         run: scripts/stage-kernel-patches.sh "$OPENWRT_DIR" "$BUILD_PROFILE"
 
-      - name: 放置自定义 overlay 文件
+      - name: 放置自定义 overlay 文件并注入构建期密钥
         env:
           CUSTOM_CONFIG_REPO_URL: ${{ inputs.custom_config_repo }}
           CUSTOM_CONFIG_BRANCH: ${{ inputs.custom_config_branch }}
           CUSTOM_CONFIG_REQUIRED: ${{ inputs.custom_config_required }}
           CUSTOM_CONFIG_TOKEN: ${{ secrets.CUSTOM_CONFIG_TOKEN }}
+          DDNS_CF_API_TOKEN: ${{ secrets.DDNS_CF_API_TOKEN }}
+          BUILD_SECRETS_REQUIRED: ${{ inputs.require_build_secrets }}
         run: |
           scripts/prepare-overlay.sh "$OPENWRT_DIR"
 

@@ -26,6 +26,7 @@
 - 内置 BBRv3 补丁与 `fq` qdisc 支持；可通过 `enable_bbrv3` 关闭并回退原生 BBR v1。
 - MT5700M / 5G 模块驱动、QMI/MBIM/NCM/ECM 拨号与 LuCI 管理。
 - SmartDNS、MosDNS、momo、v2ray geodata。
+- 构建期密钥注入：私人配置仓库只保存 Cloudflare DDNS 等占位符，真实 Token 由 Actions Secret 在编译时写入固件。
 - M28C PWM 风扇曲线；光影猫二代电源管理、副屏与 MT7922 Wi-Fi。
 - eBPF/BTF、bpftool。
 
@@ -34,10 +35,24 @@
 ## 快速使用
 
 1. 将本仓库推送到自己的 GitHub 仓库。
-2. 打开仓库页面的 `Actions`。
-3. 选择「编译 ImmortalWrt 固件」或「编译 ImmortalWrt 固件（支持私人配置仓库）」，并点击 `Run workflow`（运行工作流）。
-4. 在 `profile` 中选择设备。默认是 `photonicat2`，也可选择 `m28c`。
-5. 等待编译完成后，在本次工作流的 `Artifacts`（构建产物）中下载固件。
+2. 打开 `Settings → Secrets and variables → Actions`，按需添加 Secret：
+
+   | Secret | 用途 | 何时需要 |
+   | --- | --- | --- |
+   | `CUSTOM_CONFIG_TOKEN` | 拉取私人 OpenWrt 配置仓库。GitHub 在 <https://github.com/settings/tokens> 生成 classic token 并勾选 `repo` scope；Gitee/自建 Git 用对应访问令牌 | 使用 `custom_config_repo` 时 |
+   | `DDNS_CF_API_TOKEN` | 编译时替换 `etc/config/ddns` 中的 Cloudflare Token 占位符 | 私人配置中保留了 DDNS Token 占位符时 |
+
+   如果私人配置中使用了 DDNS 占位符，配置仓库里继续保留它，不要把真实密钥提交进去：
+
+   ```text
+   option password '填写 CloudFlare API Token令牌'
+   ```
+
+   `DDNS_CF_API_TOKEN` 建议在 Cloudflare 用 **Edit zone DNS** 模板创建，只授权需要的域名，不要使用 Global API Key。占位符存在但未配置该 Secret 时，`require_build_secrets=true`（默认）会终止构建。完整步骤见 [docs/PRIVATE-REPO-INTEGRATION.md](docs/PRIVATE-REPO-INTEGRATION.md)。
+3. 打开仓库页面的 `Actions`。
+4. 选择「编译 ImmortalWrt 固件」或「编译 ImmortalWrt 固件（支持私人配置仓库）」，并点击 `Run workflow`（运行工作流）。
+5. 在 `profile` 中选择设备。默认是 `photonicat2`，也可选择 `m28c`；使用私人配置时同时填写 `custom_config_repo` 和 `custom_config_branch`。
+6. 等待编译完成后，在本次工作流的 `Artifacts`（构建产物）中下载固件。
 
 产物名称类似：
 
@@ -60,6 +75,7 @@ immortalwrt-<run_number>-<profile>-master
 | `custom_config_repo` | 可选私人 OpenWrt 配置仓库 URL；留空则只使用本地 `files` |
 | `custom_config_branch` | 私人配置仓库分支、标签或可拉取引用，默认 `main` |
 | `custom_config_required` | 私人配置仓库拉取失败时是否直接终止构建 |
+| `require_build_secrets` | 构建期密钥（如 `DDNS_CF_API_TOKEN`）缺失时是否终止构建，默认 `true` |
 | `extra_feeds` | 临时追加 OpenWrt feed，每行一个 `src-git` 配置 |
 | `extra_packages` | 临时追加或禁用软件包，包名前加 `-` 表示禁用 |
 | `extra_config` | 临时追加原始 Kconfig 配置行 |
@@ -78,7 +94,8 @@ immortalwrt-<run_number>-<profile>-master
 |   |-- build-immortalwrt.yml
 |   |-- build-immortalwrt-with-private-config.yml
 |   `-- upstream-compat.yml
-|-- configs/                       # 额外 Kconfig 配置
+|-- configs/                       # Kconfig 与构建期密钥映射
+|   |-- build-secrets.conf
 |   `-- custom.config
 |-- docs/                          # 补充维护文档
 |-- feeds/                         # 第三方 feed 和单包源码声明
@@ -130,6 +147,7 @@ immortalwrt-<run_number>-<profile>-master
 - 添加 Web 静态资源：放入 `files/www/`。
 - 通用源码树补丁放在 `patches/common/openwrt/`，设备专用源码树补丁放在 `patches/<profile>/openwrt/`。
 - 追加原始 Kconfig：编辑 `configs/custom.config`。
+- 构建期密钥注入：占位符映射在 `configs/build-secrets.conf`，真实值放仓库 Actions Secret，详见 [docs/PRIVATE-REPO-INTEGRATION.md](docs/PRIVATE-REPO-INTEGRATION.md) 的“构建期注入密钥”一节。
 - BBRv3 补丁更新：`scripts/update-bbrv3-patches.sh <commit>`，详见 [docs/BBRV3.md](docs/BBRV3.md)。
 - 上游兼容性巡检：`.github/workflows/upstream-compat.yml`，每周自动运行一次，也可手动触发。
 - 本地/CI 统一校验：`scripts/run-checks.sh`。
