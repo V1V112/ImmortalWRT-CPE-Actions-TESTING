@@ -4,7 +4,7 @@
 
 `.github/workflows/build-immortalwrt.yml` 只负责 CI 流程。能放到配置文件和脚本里的东西都不要直接写死在工作流里。
 
-`profiles/common/` 保存共用平台设置和默认软件包，包括两款设备的 MT5700 支持。
+`profiles/common/` 保存共用平台设置和默认软件包，包括两款设备共用的 5G 拨号驱动；5G 管理插件按设备放在各自的 `packages.txt` 中，M28C 用 QModem Next，光影猫二代用 MT5700M。
 
 `profiles/m28c/` 和 `profiles/photonicat2/` 各自选中 `rockchip/armv8` 下的一个上游设备，并可覆盖通用软件包。用户覆盖按 `extra_packages`、`configs/custom.config`、`extra_config` 的顺序加载。
 
@@ -66,6 +66,6 @@ ShellCheck、actionlint 和全部 `tests/test-*.sh`，与 `validate.yml` 使用�
 
 核对提交 `73bc086a62f951d96e5d7404f04c4d73e141cad2` 时，Rockchip 使用 Linux 6.18.60。内核的 `drivers/usb/serial/option.c` 包含 `USB_DEVICE_INTERFACE_CLASS(0x3466, 0x3301, 0xff)`，上游注释为 `TDTECH MT5710-CN`。旧本地补丁按整个设备匹配，已移除。 [ImmortalWrt 内核版本](https://github.com/immortalwrt/immortalwrt/blob/73bc086a62f951d96e5d7404f04c4d73e141cad2/target/linux/generic/kernel-6.18) [Linux option 驱动](https://github.com/gregkh/linux/blob/v6.18.60/drivers/usb/serial/option.c#L2514)
 
-- 分别运行两个 profile，确认 `make defconfig` 后的目标、驱动和 MT5700 软件包校验通过。在产物中核对 `immortalwrt.commit`、`profiles.json` 及设备对应的 sysupgrade 镜像。
+- 分别运行两个 profile，确认 `make defconfig` 后的目标、驱动和 5G 管理插件校验通过（M28C 为 QModem Next，光影猫二代为 MT5700M）。在产物中核对 `immortalwrt.commit`、`profiles.json` 及设备对应的 sysupgrade 镜像。
 - 两台设备分别冷启动，确认 MT5700 上电并枚举为 `3466:3301`。记录可用的 `/dev/ttyUSB*`，对实机 AT 串口发出 `AT` 并确认收到 `OK`。验证使用 NCM 或 ECM 拨号后能获得地址并联网。
 - 光影猫二代在正常负载升温、卸载后降温的过程中，记录 `pcat-pm-fan` 的 `cur_state` 与 `pcat_pm_hwmon_speed_fan` 的 `fan1_input`，确认风扇自动升档和降档，并记录各档的实际 RPM。 [ImmortalWrt 光影猫电源管理驱动](https://github.com/immortalwrt/immortalwrt/blob/73bc086a62f951d96e5d7404f04c4d73e141cad2/package/kernel/photonicat-pm/src/photonicat-pm.c)

@@ -45,6 +45,7 @@ check_photonicat2_config() {
 validate_config() {
   local config="$OPENWRT_DIR/.config"
   local device_package package setting
+  local -a modem_packages retired_packages
   local target_symbol="CONFIG_TARGET_rockchip_armv8_DEVICE_${device}=y"
   need_file "$config"
 
@@ -65,38 +66,44 @@ validate_config() {
   fi
 
   case "$PROFILE" in
-    m28c) device_package=kmod-hwmon-pwmfan ;;
-    photonicat2) device_package=kmod-photonicat-pm ;;
+    m28c)
+      device_package=kmod-hwmon-pwmfan
+      modem_packages=(qmodem luci-app-qmodem-next luci-i18n-qmodem-next-zh-cn sms-forwarder-next)
+      retired_packages=(luci-app-mt5700m luci-i18n-mt5700m-zh-cn mt5700m-transport)
+      ;;
+    photonicat2)
+      device_package=kmod-photonicat-pm
+      modem_packages=(luci-app-mt5700m luci-i18n-mt5700m-zh-cn mt5700m-transport)
+      retired_packages=(
+        ubus-at-daemon
+        sms-tool_q
+        qmodem
+        luci-app-qmodem
+        luci-app-qmodem-next
+        luci-i18n-qmodem-next-zh-cn
+        sms-forwarder-next
+        modem_scan
+        tom_modem
+        qmodem_monitor
+      )
+      ;;
   esac
+  retired_packages+=(at-webserver luci-app-at-webserver luci-i18n-at-webserver-zh-cn)
+
   for package in \
     "$device_package" \
     kmod-usb-serial-option \
     kmod-usb-net-cdc-ncm \
     kmod-usb-net-cdc-ether \
-    luci-app-mt5700m \
-    luci-i18n-mt5700m-zh-cn \
-    mt5700m-transport \
-    luci-i18n-base-zh-cn; do
+    luci-i18n-base-zh-cn \
+    "${modem_packages[@]}"; do
     grep -Fxq "CONFIG_PACKAGE_${package}=y" "$config" ||
       die "make defconfig 后未内置 $package"
   done
 
-  for package in \
-    ubus-at-daemon \
-    sms-tool_q \
-    qmodem \
-    luci-app-qmodem \
-    luci-app-qmodem-next \
-    luci-i18n-qmodem-next-zh-cn \
-    sms-forwarder-next \
-    modem_scan \
-    tom_modem \
-    qmodem_monitor \
-    at-webserver \
-    luci-app-at-webserver \
-    luci-i18n-at-webserver-zh-cn; do
+  for package in "${retired_packages[@]}"; do
     if grep -Eq "^CONFIG_PACKAGE_${package}=(y|m)$" "$config"; then
-      die "已禁用的旧组件 $package 仍被选中"
+      die "模块管理插件 $package 不应被 $PROFILE 选中"
     fi
   done
   check_photonicat2_config "$config"

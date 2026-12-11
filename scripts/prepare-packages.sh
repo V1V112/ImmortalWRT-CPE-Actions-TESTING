@@ -63,8 +63,8 @@ else
   warn "未找到 packages-to-remove 配置，跳过软件包移除"
 fi
 
-# 清理旧版本由本脚本管理的 QModem 与 MT5700M 依赖目录，避免复用构建树时残留。
-remove_if_exists "$CUSTOM_DIR/qmodem"
+# 清理旧版本由本脚本管理的 MT5700M 依赖目录，避免复用构建树时残留。
+# QModem 源码由 package-sources.conf 管理，克隆时会整体替换目标目录。
 remove_if_exists "$CUSTOM_DIR/mt5700m-deps"
 # 光影猫二代的三个软件包已迁往 package/custom。
 for package in pcat-manager pcat2-display-mini luci-app-photonicat2; do

@@ -88,7 +88,7 @@ local-packages/<collection>/<package-name>/Makefile
 ## `profiles/`
 
 - `profiles/common/target.config` 设置共用平台、固件格式、rootfs 大小、ccache 和 eBPF/BTF 等构建选项。
-- `profiles/common/packages.txt` 设置共用软件包，包括 MT5700M 所需的串口、NCM/ECM 驱动、LuCI 管理、简体中文翻译和原生传输包。
+- `profiles/common/packages.txt` 设置共用软件包，包括 USB 串口、NCM/ECM 等 5G 拨号驱动；5G 管理插件按设备区分：M28C 使用 QModem Next，光影猫二代使用 MT5700M。
 - `profiles/<profile>/target.config` 选择单一上游设备，`profiles/<profile>/packages.txt` 可追加或覆盖共用软件包。
 
 ## `scripts/`

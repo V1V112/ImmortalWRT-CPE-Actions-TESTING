@@ -74,22 +74,8 @@ kmod-usb-storage
 block-mount
 kmod-usb-net
 
-# MT5700M 专用拨号与管理
-luci-app-mt5700m
-luci-i18n-mt5700m-zh-cn
-mt5700m-transport
-
-# 禁用旧版 AT / 短信组件以及 QModem 主程序、LuCI 和附属服务
--ubus-at-daemon
--sms-tool_q
--qmodem
--luci-app-qmodem
--luci-app-qmodem-next
--luci-i18n-qmodem-next-zh-cn
--sms-forwarder-next
--modem_scan
--tom_modem
--qmodem_monitor
+# 5G 管理插件按设备选择：M28C 使用 QModem（Next），光影猫二代使用 MT5700M。
+# 具体软件包和互斥禁用项见 profiles/<profile>/packages.txt。
 
 # USB 串口 / AT 口 / 5G 模块识别支持
 kmod-usb-serial

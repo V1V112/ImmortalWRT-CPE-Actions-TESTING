@@ -63,9 +63,12 @@ tc -s qdisc show dev eth0
 - 内置 USB 串口相关模块：`kmod-usb-serial`、`kmod-usb-serial-option`、`kmod-usb-serial-wwan`、`kmod-usb-acm`、`kmod-usb-wdm`。
 - 内置多种拨号链路支持：QMI、MBIM、NCM、Huawei NCM、RNDIS、CDC ECM。
 - 内置通用拨号工具：`uqmi`、`umbim`、`comgt`、`comgt-ncm`、`wwan`。
-- 内置 `luci-app-mt5700m`，统一提供 MT5700M 状态、NCM/ECM 拨号、APN/PDP、网络与小区、短信、系统维护和 AT 终端。
-- 同时编入自有原生传输包 `mt5700m-transport`，负责串口/TCP AT 与短信传输；插件运行时不依赖 `ubus-at-daemon`、`sms-tool_q` 或 QModem 服务。
-- 两个软件包的自有代码按 Apache-2.0 发布；历史 QModem 来源及许可边界见插件仓库的 `QMODEM-NOTICE`。
+- 5G 管理插件按设备区分，共用清单只保留驱动和拨号工具：
+  - M28C 编入 QModem Next：`qmodem`、`luci-app-qmodem-next`、`sms-forwarder-next` 和简体中文翻译；`qmodem-smsd`、`ubus-at-daemon`、`sms-tool_q`、`modem_scan`、`tom_modem` 等由 LuCI 应用的依赖自动选中。
+  - 光影猫二代编入 `luci-app-mt5700m` 和原生传输包 `mt5700m-transport`，提供 MT5700M 状态、NCM/ECM 拨号、APN/PDP、网络与小区、短信、系统维护和 AT 终端；副屏短信和流量页面复用其 `mt5700m-read` 与缓存。
+- `mt5700m-transport` 负责串口/TCP AT 与短信传输；MT5700M 插件运行时不依赖 `ubus-at-daemon`、`sms-tool_q` 或 QModem 服务。
+- `luci-app-mt5700m` 与 `mt5700m-transport` 的自有代码按 Apache-2.0 发布，历史 QModem 来源及许可边界见插件仓库的 `QMODEM-NOTICE`；QModem 的许可证以上游仓库 `LICENSE` 为准。
+- 两款设备都不编入已停用的旧 MT5700 AT WebServer / WebUI。
 - 两款设备使用内核 `option` 驱动对 `3466:3301` 的原生匹配。实机验收需要验证模块上电、AT 串口及 NCM 或 ECM 拨号。
 
 ## DNS 与代理

@@ -74,6 +74,7 @@ feeds/package-sources.conf
 - `mosdns`：`https://github.com/sbwml/luci-app-mosdns.git`
 - `v2ray-geodata`：`https://github.com/sbwml/v2ray-geodata.git`
 - `momo`：`https://github.com/nikkinikki-org/OpenWrt-momo.git`
-- `mt5700m`：从 `https://github.com/V1V112/luci-app-mt5700m.git` 的 `main` 分支提取 `luci-app-mt5700m/`，复制到 `package/custom/luci-app-mt5700m/`。
+- `qmodem`：从 `https://github.com/FUjr/QModem.git` 的 `main` 分支克隆整个仓库到 `package/custom/qmodem/`，供 M28C 编译 QModem Next 主程序、LuCI 管理页和附属服务。
+- `mt5700m`：光影猫二代使用，从 `https://github.com/V1V112/luci-app-mt5700m.git` 的 `main` 分支提取 `luci-app-mt5700m/`，复制到 `package/custom/luci-app-mt5700m/`。
 - `mt5700m-transport`：复用同一仓库和分支，提取 `mt5700m-transport/`，复制到 `package/custom/mt5700m-transport/`。
 - 光影猫二代套件的三个包从 `main` 分支的一次克隆中提取，分别在 `package/custom/` 下编译。[光影猫二代 LuCI 仓库](https://github.com/V1V112/luci-app-photonicat2)

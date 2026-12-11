@@ -11,3 +11,15 @@ kmod-aic8800-sdio
 luci-app-cpufreq
 # CPU 调频界面的简体中文翻译。
 luci-i18n-cpufreq-zh-cn
+
+# QModem Next 5G 模块管理插件。
+# qmodem 主程序、qmodem-smsd 与底层服务由 luci-app-qmodem-next 的依赖自动选中。
+qmodem
+sms-forwarder-next
+luci-app-qmodem-next
+luci-i18n-qmodem-next-zh-cn
+
+# M28C 不使用 MT5700M 管理插件。
+-luci-app-mt5700m
+-luci-i18n-mt5700m-zh-cn
+-mt5700m-transport

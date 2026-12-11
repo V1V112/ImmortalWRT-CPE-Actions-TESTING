@@ -1,6 +1,24 @@
 # 光影猫二代的附加软件包，在通用包清单之后加载。
 # 上游设备定义已选入板载 AIC8800 USB 无线驱动和 kmod-photonicat-pm，风扇由 MCU 调速。
 
+
+# 光影猫二代不使用 QModem 主程序、LuCI 和附属服务。
+-ubus-at-daemon
+-sms-tool_q
+-qmodem
+-luci-app-qmodem
+-luci-app-qmodem-next
+-luci-i18n-qmodem-next-zh-cn
+-sms-forwarder-next
+-modem_scan
+-tom_modem
+-qmodem_monitor
+
+# MT5700M 专用拨号与管理
+luci-app-mt5700m
+luci-i18n-mt5700m-zh-cn
+mt5700m-transport
+
 # M.2 PCIe MT7922 无线网卡由上游 mt7921e 驱动支持。
 kmod-mt7921e
 # MT7922 无线网卡初始化时加载的固件。
