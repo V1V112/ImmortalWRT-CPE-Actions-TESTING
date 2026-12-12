@@ -1,5 +1,5 @@
 diff --git a/package/network/config/wifi-scripts/Makefile b/package/network/config/wifi-scripts/Makefile
-index e3e1b88..900cd5f 100644
+index a2c88bf..b6d322f 100644
 --- a/package/network/config/wifi-scripts/Makefile
 +++ b/package/network/config/wifi-scripts/Makefile
 @@ -20,7 +20,7 @@ include $(INCLUDE_DIR)/package.mk
@@ -12,19 +12,15 @@ index e3e1b88..900cd5f 100644
    PKGARCH:=all
  endef
 diff --git a/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh b/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh
-index 506be9f..bbb909e 100644
+index 3f79ed2..0318f46 100755
 --- a/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh
 +++ b/package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh
-@@ -8,7 +8,7 @@ import * as supplicant from 'wifi.supplicant';
- import * as hostapd from 'wifi.hostapd';
- import * as netifd from 'wifi.netifd';
- import * as iface from 'wifi.iface';
+@@ -11,3 +11,3 @@
+ import * as txq from 'wifi.txq';
 -import { find_phy } from 'wifi.utils';
 +import { find_phy, wireless_country } from 'wifi.utils';
  import * as nl80211 from 'nl80211';
- import * as fs from 'fs';
- 
-@@ -70,10 +70,9 @@ function setup_phy(phy, config, data) {
+@@ -71,10 +71,9 @@ function setup_phy(phy, config, data) {
  	config.channel = +config.channel;
  	config.frequency = get_channel_frequency(config.band, config.channel);
  
@@ -39,17 +35,14 @@ index 506be9f..bbb909e 100644
  	set_default(config, 'rxantenna', 0xffffffff);
  	set_default(config, 'txantenna', 0xffffffff);
 diff --git a/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc b/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
-index 5d53e95..f1ba492 100644
+index 3c9e6cb..3bf5a4d 100644
 --- a/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
 +++ b/package/network/config/wifi-scripts/files-ucode/usr/share/ucode/wifi/hostapd.uc
-@@ -5,6 +5,7 @@ import {
- 	wiphy_info, wiphy_band
- } from 'wifi.common';
+@@ -7,3 +7,4 @@
  import { validate } from 'wifi.validate';
 +import { country_code, wireless_country } from 'wifi.utils';
  import * as netifd from 'wifi.netifd';
  import * as iface from 'wifi.iface';
- import * as nl80211 from 'nl80211';
 @@ -67,15 +68,7 @@ function device_log_append(config) {
  
  /* setup country code */
@@ -81,7 +74,7 @@ index a9d5f70..1dce2ec 100644
  	ubus call network.wireless retry
  }
 diff --git a/package/network/config/wifi-scripts/files/lib/netifd/wireless/mac80211.sh b/package/network/config/wifi-scripts/files/lib/netifd/wireless/mac80211.sh
-index 0415a65..4de0e72 100644
+index 0415a65..4de0e72 100755
 --- a/package/network/config/wifi-scripts/files/lib/netifd/wireless/mac80211.sh
 +++ b/package/network/config/wifi-scripts/files/lib/netifd/wireless/mac80211.sh
 @@ -1196,6 +1196,7 @@ drv_mac80211_setup() {
@@ -399,7 +392,7 @@ index 78f1187..3e20161 100644
  if (commit)
  	print("commit wireless\n");
 diff --git a/package/network/config/wifi-scripts/files/sbin/wifi b/package/network/config/wifi-scripts/files/sbin/wifi
-index 67a3ec7..a1c6262 100644
+index 67a3ec7..a1c6262 100755
 --- a/package/network/config/wifi-scripts/files/sbin/wifi
 +++ b/package/network/config/wifi-scripts/files/sbin/wifi
 @@ -61,10 +61,20 @@ wifi_detect_notice() {
@@ -446,7 +439,7 @@ index 67a3ec7..a1c6262 100644
  	isup) wifi_isup "$2"; exit $?;;
  	reload) wifi_reload "$2";;
 diff --git a/package/network/config/wifi-scripts/files/usr/share/ucode/wifi/utils.uc b/package/network/config/wifi-scripts/files/usr/share/ucode/wifi/utils.uc
-index 5158b84..c7ed5a9 100644
+index 5158b84..290dfe2 100644
 --- a/package/network/config/wifi-scripts/files/usr/share/ucode/wifi/utils.uc
 +++ b/package/network/config/wifi-scripts/files/usr/share/ucode/wifi/utils.uc
 @@ -2,6 +2,7 @@

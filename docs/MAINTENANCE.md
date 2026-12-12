@@ -34,10 +34,11 @@
 
 构建期密钥：私人配置仓库只保留占位符，真实值放本仓库 Actions Secret；占位符映射维护在 `configs/build-secrets.conf`，由 `scripts/inject-secrets.sh` 在 overlay 合并后注入。工作流参数 `require_build_secrets` 默认 `true`，占位符存在但 Secret 缺失时会终止构建。
 
-## 上游变化与 BBRv3
+## 上游变化与补丁预检
 
-- `upstream-compat.yml` 每周一自动克隆 ImmortalWrt master 并运行内核/iproute2 补丁预检；也可在 Actions 页面手动触发。失败时按步骤摘要的提示更新 BBRv3 补丁。
+- `upstream-compat.yml` 每周一自动克隆 ImmortalWrt master，检查内核/iproute2 补丁和两台设备的源码树补丁（M28C 风扇 DTS、光影猫二代 WiFi 初始化）是否仍可应用；也可在 Actions 页面手动触发。
 - 更新 BBRv3 补丁：`scripts/update-bbrv3-patches.sh <40 位 RK-action commit>`。脚本会更新 `patches/common/bbrv3/provenance.tsv` 并运行校验；加 `--openwrt "$OPENWRT_DIR"` 可顺便部署并预检。
+- 设备源码树补丁失效时，按新的 master 文件重新生成补丁，只保留必要改动。光影猫二代 WiFi 补丁的导入语句片段刻意只保留少量上下文，避免上游新增 `wifi.*` import 时整块失效；改动后用 `patch --dry-run` 和 `git apply --check` 验证。
 - 预检通过但内核版本已变化时，仍建议触发一次完整固件构建，确认 kernel-headers 和实际镜像正常。
 
 ## 可复现构建
@@ -61,6 +62,7 @@ ShellCheck、actionlint 和全部 `tests/test-*.sh`，与 `validate.yml` 使用�
 3. 如果 MosDNS 和上游自带包冲突，检查 `prepare-packages.sh` 是否已删除 `package/feeds/packages/mosdns`。
 4. 如果 Go 包编译失败，优先确认 ImmortalWrt 当前分支的 `feeds/packages/lang/golang` 版本是否满足第三方包要求。
 5. 如果 `/usr/bin` 压缩包识别错了，改成直接放目标二进制文件，或者把压缩包内不需要的其它平台文件删掉。
+6. 如果提示“无法应用补丁（OpenWrt 源码树）”，说明上游改了对应文件；按“上游变化与补丁预检”重新生成补丁，不要直接跳过补丁。
 
 ## 上游与实机验收
 

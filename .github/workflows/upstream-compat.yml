@@ -1,7 +1,7 @@
 name: 上游兼容性巡检
 
-# 定期检查 ImmortalWrt master 的内核版本、BBRv3 951 补丁和 iproute2 诊断补丁
-# 是否仍然可以应用，避免等到数小时的固件构建才发现上游变化。
+# 定期检查 ImmortalWrt master 的内核版本、BBRv3 951 补丁、iproute2 诊断补丁
+# 和设备源码树补丁是否仍然可以应用，避免等到数小时的固件构建才发现上游变化。
 on:
   schedule:
     # 每周一 02:00（Asia/Shanghai）
@@ -23,7 +23,7 @@ env:
 
 jobs:
   compat:
-    name: 检查 master 内核与 BBRv3 补丁兼容性
+    name: 检查 master 内核与源码树补丁兼容性
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
@@ -52,6 +52,15 @@ jobs:
           echo "ImmortalWrt master: $sha"
           printf '## ImmortalWrt master\n\n- 提交 SHA：%s\n' "$sha" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: 预检设备源码树补丁
+        env:
+          ENABLE_WIFI_INIT_FIX: "true"
+        run: |
+          set -euo pipefail
+          for profile in photonicat2 m28c; do
+            bash scripts/stage-kernel-patches.sh "$OPENWRT_DIR" "$profile"
+          done
+
       - name: 放置 BBRv3 补丁
         env:
           BBRV3_ENABLED: "true"
@@ -78,8 +87,9 @@ jobs:
         run: |
           {
             printf '## 上游兼容性巡检失败\n\n'
-            printf 'ImmortalWrt master 的内核版本或 iproute2 源码可能已变化，'
+            printf 'ImmortalWrt master 的内核版本、iproute2 源码或设备源码树可能已变化，'
             printf '请查看上方日志中的补丁路径、patch 输出和 .rej 内容。\n\n'
-            printf '处理方式：用 %s 更新补丁，' "\`scripts/update-bbrv3-patches.sh <40 位 commit>\`"
+            printf '处理方式：BBRv3 用 %s 更新补丁；' "\`scripts/update-bbrv3-patches.sh <40 位 commit>\`"
+            printf '设备补丁按报错重新生成 patches/m28c/openwrt/ 或 patches/photonicat2/wifi-init/openwrt/ 下的补丁，'
             printf '在本机重新运行预检，然后提交。\n'
           } >> "$GITHUB_STEP_SUMMARY"

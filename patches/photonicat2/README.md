@@ -16,3 +16,9 @@ AIC8800 在双卡时仍可通过 LuCI 手动添加无线网络。
 
 cfg80211 在系统级应用监管域。无线配置中的第一个有效国家代码优先，其次是有效的
 预配置或板级默认，最后使用 `CN`。hostapd 和内核使用同一个国家代码。
+
+补丁以 ImmortalWrt master 提交 `fd1d588c` 为基线重新生成，并用 `patch --dry-run`、
+`git apply --check` 验证可应用。上游 `files-ucode/` 仍在频繁调整，新增 `wifi.*`
+import 会改动导入语句；因此驱动和 hostapd 的导入片段只保留少量上下文（片段首行
+仍是上下文行，兼容 macOS 自带 patch），其余片段仍使用常规上下文。
+`upstream-compat.yml` 每周预检该补丁，失效时按新的 master 文件重新生成。
