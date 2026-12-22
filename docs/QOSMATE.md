@@ -66,6 +66,12 @@ luci-i18n-qosmate-zh-cn
 2. 增加 `luci-i18n-qosmate-zh-cn` 子包，把上游 `po/zh_Hans/qosmate.po` 编译安装到
    `/usr/lib/lua/luci/i18n/qosmate.zh-cn.lmo`。
 
+翻译子包和 LuCI feed 的 `luci.mk` 一样使用 `HIDDEN:=1`，没有 Kconfig prompt，
+因此同时设置 `DEFAULT:=LUCI_LANG_zh_Hans||(ALL&&m)`，让项目已有的
+`CONFIG_LUCI_LANG_zh_Hans=y` 在 `make defconfig` 时选中它。只把
+`CONFIG_PACKAGE_luci-i18n-qosmate-zh-cn=y` 写进初始 `.config` 不够：无 prompt
+且无 default 的隐藏符号会被 `make defconfig` 丢弃。
+
 LuCI 的 i18n 加载器会读取 `/usr/lib/lua/luci/i18n/*.zh-cn.lmo`。项目本身已设置
 `CONFIG_LUCI_LANG_zh_Hans=y` 并内置 `luci-i18n-base-zh-cn`，所以简体中文界面的
 全局语言设置已经具备。补丁不改变上游的安装路径、服务默认值或运行逻辑。若更新

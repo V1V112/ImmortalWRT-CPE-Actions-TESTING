@@ -10,7 +10,7 @@
  include $(INCLUDE_DIR)/package.mk
  
  define Package/luci-app-qosmate
-@@ -24,6 +27,24 @@
+@@ -24,6 +27,25 @@
    LuCI interface for QoSmate, a Quality of Service management tool for OpenWrt
  endef
  
@@ -19,6 +19,7 @@
 +  CATEGORY:=LuCI
 +  TITLE:=Simplified Chinese translation for the QoSmate LuCI interface
 +  HIDDEN:=1
++  DEFAULT:=LUCI_LANG_zh_Hans||(ALL&&m)
 +  DEPENDS:=luci-app-qosmate
 +  PKGARCH:=all
 +endef
@@ -35,7 +36,7 @@
  define Build/Prepare
  endef
  
-@@ -59,3 +80,5 @@
+@@ -59,3 +81,5 @@
  endef
  
  $(eval $(call BuildPackage,luci-app-qosmate))

@@ -101,6 +101,7 @@ test -f "$PATCH" || fail "缺少 $PATCH"
 for needle in \
   'PKG_BUILD_DEPENDS:=luci-base/host' \
   'define Package/luci-i18n-qosmate-zh-cn' \
+  '  DEFAULT:=LUCI_LANG_zh_Hans||(ALL&&m)' \
   "po2lmo ./po/zh_Hans/qosmate.po \$(1)/usr/lib/lua/luci/i18n/qosmate.zh-cn.lmo"; do
   grep -Fq -- "$needle" "$PATCH" || fail "翻译补丁缺少: $needle"
 done
@@ -128,6 +129,12 @@ test -f "$luci_makefile" || fail "未克隆 luci-app-qosmate 源码"
 grep -Fq 'define Package/luci-i18n-qosmate-zh-cn' "$luci_makefile" ||
   fail "翻译补丁未应用到 luci-app-qosmate/Makefile"
 test -s "$luci_src/po/zh_Hans/qosmate.po" || fail "缺少上游 zh_Hans 翻译目录"
+
+# HIDDEN 翻译包没有 Kconfig prompt；必须靠 DEFAULT 才能被 make defconfig 保留。
+translation_block="$(sed -n '/^define Package\/luci-i18n-qosmate-zh-cn$/,/^endef$/p' "$luci_makefile")"
+grep -Fq 'HIDDEN:=1' <<<"$translation_block" || fail "翻译包缺少 HIDDEN:=1"
+grep -Fq 'DEFAULT:=LUCI_LANG_zh_Hans' <<<"$translation_block" ||
+  fail "翻译包缺少语言默认值，make defconfig 会丢弃 CONFIG_PACKAGE_luci-i18n-qosmate-zh-cn=y"
 
 # 上游 init 的 REQUIRED_PACKAGES 必须全部落在两个 Makefile 的 DEPENDS 中。
 required_line="$(grep -m1 '^REQUIRED_PACKAGES=' "$qosmate_src/etc/init.d/qosmate")"
