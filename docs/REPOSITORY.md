@@ -79,16 +79,17 @@ local-packages/<collection>/<package-name>/Makefile
 
 ## `patches/`
 
-每次构建读取 `patches/common/` 和所选设备的补丁目录。两类补丁按各自的构建阶段生效。
+每次构建读取 `patches/common/` 和所选设备的补丁目录。不同类型补丁按各自的构建阶段生效。
 
 - `patches/common/openwrt/*.patch` 和 `patches/<profile>/openwrt/*.patch` 是直接作用于 ImmortalWrt 源码树的补丁。脚本按通用、设备的顺序在 `make defconfig` 前执行 `patch -p1`。M28C 风扇曲线补丁位于 `patches/m28c/openwrt/`。
 - `patches/common/bbrv3/` 保存通用 BBRv3 补丁。启用时，在 `make defconfig` 后按内核版本选择补丁：6.18 使用 `hack/` 中的 951 补丁并部署到 `target/linux/generic/hack-6.18/`，6.12 沿用 `bbr3/` 并部署到 `backport-6.12/`；同时禁用 `CONFIG_TCP_CONG_BBR1` 并部署 iproute2 诊断补丁。补丁来源、Commit 和 SHA256 见 `patches/common/bbrv3/UPSTREAM.md`。
+- `patches/common/qosmate/` 是 QoSmate 的 `luci-app-qosmate` 翻译补丁；`scripts/prepare-packages.sh` 在克隆单包源码后按 `patch -p1` 应用，为上游已有的 `po/zh_Hans/qosmate.po` 增加 `luci-i18n-qosmate-zh-cn` 子包。说明见 `patches/common/qosmate/README.md`。
 - `patches/photonicat2/wifi-init/openwrt/` 保存可选的光影猫二代 WiFi 初始化补丁。
 
 ## `profiles/`
 
 - `profiles/common/target.config` 设置共用平台、固件格式、rootfs 大小、ccache 和 eBPF/BTF 等构建选项。
-- `profiles/common/packages.txt` 设置共用软件包，包括 USB 串口、NCM/ECM 等 5G 拨号驱动；5G 管理插件按设备区分：M28C 使用 QModem Next，光影猫二代使用 MT5700M。
+- `profiles/common/packages.txt` 设置共用软件包，包括 USB 串口、NCM/ECM 等 5G 拨号驱动和 QoSmate 三件套；QoSmate 的其余依赖由包的 `DEPENDS` 自动带入，不在清单中重复列出。5G 管理插件按设备区分：M28C 使用 QModem Next，光影猫二代使用 MT5700M。
 - `profiles/<profile>/target.config` 选择单一上游设备，`profiles/<profile>/packages.txt` 可追加或覆盖共用软件包。
 
 ## `scripts/`
@@ -98,7 +99,7 @@ local-packages/<collection>/<package-name>/Makefile
 - `common.sh`：公共函数，如日志、错误退出、路径检测。
 - `run-checks.sh`：统一校验入口，依次执行 `bash -n`、ShellCheck、actionlint 和 `tests/test-*.sh`。
 - `add-feeds.sh`：合并 `feeds/*.feeds` 和工作流的 `extra_feeds`，并跳过重复 feed。
-- `prepare-packages.sh`：克隆 `package-sources.conf` 中的单包源码，复制 `local-packages/` 中的本地包，并移除上游冲突包。
+- `prepare-packages.sh`：克隆 `package-sources.conf` 中的单包源码，复制 `local-packages/` 中的本地包，移除上游冲突包，并应用 `patches/common/qosmate/*.patch` 等第三方软件包补丁。
 - `stage-kernel-patches.sh` 应用通用和所选设备的 ImmortalWrt 源码树补丁；通过清单实现幂等，切换 profile 或删除补丁时会自动撤销旧补丁。
 - `patch-manifest.sh`：`stage-kernel-patches.sh` 和 `stage-bbrv3-patches.sh` 共享的补丁清单/撤销逻辑。
 - `stage-bbrv3-patches.sh` 按内核版本放置 BBRv3 补丁，幂等清理旧补丁，并支持 `--disable`。

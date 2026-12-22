@@ -14,7 +14,7 @@
 
 `feeds/third-party.feeds` 放默认第三方 feeds，`feeds/custom.feeds` 放你后续自己追加的 feeds。
 
-`feeds/package-sources.conf` 放不适合作为 feed 添加、需要直接克隆到 `package/custom` 的源码包，比如第三方 MosDNS 和 fancontrol。
+`feeds/package-sources.conf` 放不适合作为 feed 添加、需要直接克隆到 `package/custom` 的源码包，比如第三方 MosDNS、momo、QoSmate。QoSmate 的两个条目跟踪 `main` 最新源码，其 LuCI 翻译由 `patches/common/qosmate/` 的补丁提供；上游变化导致补丁或依赖检查失败时请按 [QOSMATE.md](QOSMATE.md) 重新确认。
 
 `local-packages/` 放你自己维护的本地 OpenWrt 包源码。
 
@@ -38,6 +38,7 @@
 
 - `upstream-compat.yml` 每周一自动克隆 ImmortalWrt master，检查内核/iproute2 补丁和两台设备的源码树补丁（M28C 风扇 DTS、光影猫二代 WiFi 初始化）是否仍可应用；也可在 Actions 页面手动触发。
 - 更新 BBRv3 补丁：`scripts/update-bbrv3-patches.sh <40 位 RK-action commit>`。脚本会更新 `patches/common/bbrv3/provenance.tsv` 并运行校验；加 `--openwrt "$OPENWRT_DIR"` 可顺便部署并预检。
+- 更新 QoSmate：两个源码条目跟踪 `main`；上游有改动时确认 `qosmate` 的 `DEPENDS` / `REQUIRED_PACKAGES` 与 `patches/common/qosmate/luci-app-qosmate-zh-cn.patch` 仍然有效；QoSmate 的兼容性检查结论见 [QOSMATE.md](QOSMATE.md)。
 - 设备源码树补丁失效时，按新的 master 文件重新生成补丁，只保留必要改动。光影猫二代 WiFi 补丁的导入语句片段刻意只保留少量上下文，避免上游新增 `wifi.*` import 时整块失效；改动后用 `patch --dry-run` 和 `git apply --check` 验证。
 - 预检通过但内核版本已变化时，仍建议触发一次完整固件构建，确认 kernel-headers 和实际镜像正常。
 

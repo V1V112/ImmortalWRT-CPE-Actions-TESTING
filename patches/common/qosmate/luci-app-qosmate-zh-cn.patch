@@ -1,0 +1,43 @@
+--- a/package/custom/luci-app-qosmate/Makefile
++++ b/package/custom/luci-app-qosmate/Makefile
+@@ -8,6 +8,9 @@
+ PKG_LICENSE:=GPL-3.0-or-later
+ PKG_LICENSE_FILES:=LICENSE
+ 
++# po2lmo comes from the LuCI feed and compiles the upstream zh_Hans catalog.
++PKG_BUILD_DEPENDS:=luci-base/host
++
+ include $(INCLUDE_DIR)/package.mk
+ 
+ define Package/luci-app-qosmate
+@@ -24,6 +27,24 @@
+   LuCI interface for QoSmate, a Quality of Service management tool for OpenWrt
+ endef
+ 
++define Package/luci-i18n-qosmate-zh-cn
++  SECTION:=luci
++  CATEGORY:=LuCI
++  TITLE:=Simplified Chinese translation for the QoSmate LuCI interface
++  HIDDEN:=1
++  DEPENDS:=luci-app-qosmate
++  PKGARCH:=all
++endef
++
++define Package/luci-i18n-qosmate-zh-cn/description
++  Simplified Chinese (zh-cn) translation for the QoSmate LuCI interface
++endef
++
++define Package/luci-i18n-qosmate-zh-cn/install
++	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/i18n
++	po2lmo ./po/zh_Hans/qosmate.po $(1)/usr/lib/lua/luci/i18n/qosmate.zh-cn.lmo
++endef
++
+ define Build/Prepare
+ endef
+ 
+@@ -59,3 +80,5 @@
+ endef
+ 
+ $(eval $(call BuildPackage,luci-app-qosmate))
++
++$(eval $(call BuildPackage,luci-i18n-qosmate-zh-cn))

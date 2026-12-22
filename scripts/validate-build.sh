@@ -106,6 +106,13 @@ validate_config() {
       die "模块管理插件 $package 不应被 $PROFILE 选中"
     fi
   done
+
+  # 两款设备共用 QoSmate 三件套；翻译包由 patches/common/qosmate 的 Makefile 补丁提供。
+  for package in qosmate luci-app-qosmate luci-i18n-qosmate-zh-cn; do
+    grep -Fxq "CONFIG_PACKAGE_${package}=y" "$config" ||
+      die "make defconfig 后未内置 $package"
+  done
+
   check_photonicat2_config "$config"
   log "已核对 $PROFILE ($device) 的构建配置"
 }

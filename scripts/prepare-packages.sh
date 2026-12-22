@@ -146,6 +146,26 @@ clone_package_source() {
   fi
 }
 
+apply_package_source_patches() {
+  local patch_dir="$PROJECT_DIR/patches/common/qosmate"
+  local patch_file
+
+  [ -d "$patch_dir" ] || return 0
+  shopt -s nullglob
+  for patch_file in "$patch_dir"/*.patch; do
+    log "正在为第三方软件包应用补丁: ${patch_file##*/}"
+    if patch -d "$OPENWRT_DIR" -p1 --batch --forward --dry-run < "$patch_file" >/dev/null 2>&1; then
+      patch -d "$OPENWRT_DIR" -p1 --batch --forward < "$patch_file" >/dev/null
+    elif patch -d "$OPENWRT_DIR" -p1 --batch --reverse --dry-run < "$patch_file" >/dev/null 2>&1; then
+      log "补丁已应用，跳过: ${patch_file##*/}"
+    else
+      patch -d "$OPENWRT_DIR" -p1 --batch --forward --dry-run < "$patch_file" || true
+      die "无法应用第三方软件包补丁: ${patch_file#"$PROJECT_DIR"/}"
+    fi
+  done
+  shopt -u nullglob
+}
+
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
@@ -163,6 +183,8 @@ if [ -f "$PACKAGE_SOURCES" ]; then
     clone_package_source "$name" "$repo" "$ref" "$dest" "$subdir"
   done < "$PACKAGE_SOURCES"
 fi
+
+apply_package_source_patches
 
 # ImmortalWrt 扫描软件包时按目录名去重。套件包到位后，移除带 @BROKEN 的上游同名包。
 if [ -f "$CUSTOM_DIR/pcat-manager/Makefile" ]; then

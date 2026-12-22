@@ -24,6 +24,7 @@
 - LuCI 中文界面、Argon/Carbon 主题、ttyd 网页终端。
 - Firewall4/nftables、flow offload、TProxy，内置 `ip-full`、`tc-full`。
 - 内置 BBRv3 补丁与 `fq` qdisc 支持；可通过 `enable_bbrv3` 关闭并回退原生 BBR v1。
+- QoSmate 流量整形（CAKE / HFSC / HTB / Hybrid），含 LuCI 管理界面与简体中文翻译；默认禁用，需在 LuCI 中手动启用。
 - 5G 模块驱动与 QMI/MBIM/NCM/ECM 拨号；M28C 使用 QModem，光影猫二代使用 MT5700M 管理插件。
 - SmartDNS、MosDNS、momo、v2ray geodata。
 - 构建期密钥注入：私人配置仓库只保存 Cloudflare DDNS 等占位符，真实 Token 由 Actions Secret 在编译时写入固件。
@@ -129,6 +130,7 @@ immortalwrt-<run_number>-<profile>-master
 - [docs/FEATURES.md](docs/FEATURES.md)：固件特性与硬件说明
 - [docs/REPOSITORY.md](docs/REPOSITORY.md)：目录、工作流与脚本说明
 - [docs/BBRV3.md](docs/BBRV3.md)：BBRv3 集成、预检、上游巡检与补丁更新
+- [docs/QOSMATE.md](docs/QOSMATE.md)：QoSmate 集成、依赖与兼容性检查
 - [docs/BUILD-LOCALLY.md](docs/BUILD-LOCALLY.md)：本地复现构建
 - [docs/CUSTOMIZE.md](docs/CUSTOMIZE.md)：软件包、feed 与源码定制
 - [docs/PRIVATE-REPO-INTEGRATION.md](docs/PRIVATE-REPO-INTEGRATION.md)：私人配置仓库快速开始、完整指南与故障排查

@@ -78,3 +78,5 @@ feeds/package-sources.conf
 - `mt5700m`：光影猫二代使用，从 `https://github.com/V1V112/luci-app-mt5700m.git` 的 `main` 分支提取 `luci-app-mt5700m/`，复制到 `package/custom/luci-app-mt5700m/`。
 - `mt5700m-transport`：复用同一仓库和分支，提取 `mt5700m-transport/`，复制到 `package/custom/mt5700m-transport/`。
 - 光影猫二代套件的三个包从 `main` 分支的一次克隆中提取，分别在 `package/custom/` 下编译。[光影猫二代 LuCI 仓库](https://github.com/V1V112/luci-app-photonicat2)
+- `qosmate`：`https://github.com/hudra0/qosmate.git` 的 `main` 分支，复制到 `package/custom/qosmate/`。
+- `luci-app-qosmate`：`https://github.com/hudra0/luci-app-qosmate.git` 的 `main` 分支，复制到 `package/custom/luci-app-qosmate/`；克隆后由 `patches/common/qosmate/` 的补丁补充 `luci-i18n-qosmate-zh-cn` 翻译包。
