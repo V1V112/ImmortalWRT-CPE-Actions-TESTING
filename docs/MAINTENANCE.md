@@ -6,7 +6,7 @@
 
 `profiles/common/` 保存共用平台设置和默认软件包，包括两款设备共用的 5G 拨号驱动；5G 管理插件按设备放在各自的 `packages.txt` 中，M28C 用 QModem Next，光影猫二代用 MT5700M。
 
-`profiles/m28c/` 和 `profiles/photonicat2/` 各自选中 `rockchip/armv8` 下的一个上游设备，并可覆盖通用软件包。用户覆盖按 `extra_packages`、`configs/custom.config`、`extra_config` 的顺序加载。
+`profiles/m28c/` 和 `profiles/photonicat2/` 各自选中 `rockchip/armv8` 下的一个上游设备，并可覆盖通用软件包。自定义原始 Kconfig 统一写入 `configs/custom.config`。QoSmate 由工作流 `enable_qosmate` 开关控制，默认关闭。
 
 `patches/common/` 保存通用补丁，`patches/m28c/` 和 `patches/photonicat2/` 保存对应设备的补丁。`openwrt/*.patch` 在生成配置前直接应用到 ImmortalWrt 源码树。BBRv3 根据最终配置选择内核版本：6.18 使用 `kernel-6.18/hack/` 的 951 补丁并放入 `hack-6.18`，6.12 使用 `kernel-6.12/bbr3/` 并放入 `backport-6.12`。补丁来源记录在 `patches/common/bbrv3/provenance.tsv`。
 
@@ -14,7 +14,7 @@
 
 `feeds/third-party.feeds` 放默认第三方 feeds，`feeds/custom.feeds` 放你后续自己追加的 feeds。
 
-`feeds/package-sources.conf` 放不适合作为 feed 添加、需要直接克隆到 `package/custom` 的源码包，比如第三方 MosDNS、momo、QoSmate。QoSmate 的两个条目跟踪 `main` 最新源码，其 LuCI 翻译由 `patches/common/qosmate/` 的补丁提供；上游变化导致补丁或依赖检查失败时请按 [QOSMATE.md](QOSMATE.md) 重新确认。
+`feeds/package-sources.conf` 放不适合作为 feed 添加、需要直接克隆到 `package/custom` 的源码包，比如第三方 MosDNS、momo、QoSmate。QoSmate 的两个条目跟踪 `main` 最新源码，只在 `enable_qosmate=true` 时由 `prepare-packages.sh` 处理；其 LuCI 翻译由 `patches/common/qosmate/` 的补丁提供。上游变化导致补丁或依赖检查失败时请按 [QOSMATE.md](QOSMATE.md) 重新确认。
 
 `local-packages/` 放你自己维护的本地 OpenWrt 包源码。
 
@@ -38,7 +38,7 @@
 
 - `upstream-compat.yml` 每周一自动克隆 ImmortalWrt master，检查内核/iproute2 补丁和两台设备的源码树补丁（M28C 风扇 DTS、光影猫二代 WiFi 初始化）是否仍可应用；也可在 Actions 页面手动触发。
 - 更新 BBRv3 补丁：`scripts/update-bbrv3-patches.sh <40 位 RK-action commit>`。脚本会更新 `patches/common/bbrv3/provenance.tsv` 并运行校验；加 `--openwrt "$OPENWRT_DIR"` 可顺便部署并预检。
-- 更新 QoSmate：两个源码条目跟踪 `main`；上游有改动时确认 `qosmate` 的 `DEPENDS` / `REQUIRED_PACKAGES` 与 `patches/common/qosmate/luci-app-qosmate-zh-cn.patch` 仍然有效；QoSmate 的兼容性检查结论见 [QOSMATE.md](QOSMATE.md)。
+- 更新 QoSmate：两个源码条目跟踪 `main`，并由 `enable_qosmate`（默认 `false`）控制是否编入；上游有改动时确认 `qosmate` 的 `DEPENDS` / `REQUIRED_PACKAGES` 与 `patches/common/qosmate/luci-app-qosmate-zh-cn.patch` 仍然有效；QoSmate 的兼容性检查结论见 [QOSMATE.md](QOSMATE.md)。
 - 设备源码树补丁失效时，按新的 master 文件重新生成补丁，只保留必要改动。光影猫二代 WiFi 补丁的导入语句片段刻意只保留少量上下文，避免上游新增 `wifi.*` import 时整块失效；改动后用 `patch --dry-run` 和 `git apply --check` 验证。
 - 预检通过但内核版本已变化时，仍建议触发一次完整固件构建，确认 kernel-headers 和实际镜像正常。
 

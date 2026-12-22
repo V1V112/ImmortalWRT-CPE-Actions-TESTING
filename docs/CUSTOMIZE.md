@@ -21,15 +21,14 @@ luci-app-example
 - `-luci-app-unwanted`：禁用该软件包。
 - `+luci-app-explicit`：显式启用该软件包。
 
-临时测试可以在运行 GitHub Actions 时填写 `extra_packages`，格式相同。
-
 如果需要追加原始 Kconfig 行，可以写入：
 
 ```text
 configs/custom.config
 ```
 
-也可以在工作流的 `extra_config` 中临时追加。
+QoSmate 三件套不在 `profiles/common/packages.txt` 中，由工作流的 `enable_qosmate`
+开关通过 `scripts/generate-config.sh` 条件写入 `.config`；它默认关闭。
 
 ## 添加第三方源码
 
@@ -78,5 +77,5 @@ feeds/package-sources.conf
 - `mt5700m`：光影猫二代使用，从 `https://github.com/V1V112/luci-app-mt5700m.git` 的 `main` 分支提取 `luci-app-mt5700m/`，复制到 `package/custom/luci-app-mt5700m/`。
 - `mt5700m-transport`：复用同一仓库和分支，提取 `mt5700m-transport/`，复制到 `package/custom/mt5700m-transport/`。
 - 光影猫二代套件的三个包从 `main` 分支的一次克隆中提取，分别在 `package/custom/` 下编译。[光影猫二代 LuCI 仓库](https://github.com/V1V112/luci-app-photonicat2)
-- `qosmate`：`https://github.com/hudra0/qosmate.git` 的 `main` 分支，复制到 `package/custom/qosmate/`。
-- `luci-app-qosmate`：`https://github.com/hudra0/luci-app-qosmate.git` 的 `main` 分支，复制到 `package/custom/luci-app-qosmate/`；克隆后由 `patches/common/qosmate/` 的补丁补充 `luci-i18n-qosmate-zh-cn` 翻译包。
+- `qosmate`：`https://github.com/hudra0/qosmate.git` 的 `main` 分支，复制到 `package/custom/qosmate/`；仅在 `enable_qosmate=true` 时下载。
+- `luci-app-qosmate`：`https://github.com/hudra0/luci-app-qosmate.git` 的 `main` 分支，复制到 `package/custom/luci-app-qosmate/`；仅在 `enable_qosmate=true` 时下载，并应用 `patches/common/qosmate/` 的补丁补充 `luci-i18n-qosmate-zh-cn` 翻译包。

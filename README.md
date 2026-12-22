@@ -24,7 +24,7 @@
 - LuCI 中文界面、Argon/Carbon 主题、ttyd 网页终端。
 - Firewall4/nftables、flow offload、TProxy，内置 `ip-full`、`tc-full`。
 - 内置 BBRv3 补丁与 `fq` qdisc 支持；可通过 `enable_bbrv3` 关闭并回退原生 BBR v1。
-- QoSmate 流量整形（CAKE / HFSC / HTB / Hybrid），含 LuCI 管理界面与简体中文翻译；默认禁用，需在 LuCI 中手动启用。
+- 可选 QoSmate 流量整形（CAKE / HFSC / HTB / Hybrid），由 `enable_qosmate` 开关启用编译；含 LuCI 管理界面与简体中文翻译，服务默认禁用，需在 LuCI 中手动启用。
 - 5G 模块驱动与 QMI/MBIM/NCM/ECM 拨号；M28C 使用 QModem，光影猫二代使用 MT5700M 管理插件。
 - SmartDNS、MosDNS、momo、v2ray geodata。
 - 构建期密钥注入：私人配置仓库只保存 Cloudflare DDNS 等占位符，真实 Token 由 Actions Secret 在编译时写入固件。
@@ -77,13 +77,11 @@ immortalwrt-<run_number>-<profile>-master
 | `custom_config_branch` | 私人配置仓库分支、标签或可拉取引用，默认 `main` |
 | `custom_config_required` | 私人配置仓库拉取失败时是否直接终止构建 |
 | `require_build_secrets` | 构建期密钥（如 `DDNS_CF_API_TOKEN`）缺失时是否终止构建，默认 `true` |
-| `extra_feeds` | 临时追加 OpenWrt feed，每行一个 `src-git` 配置 |
-| `extra_packages` | 临时追加或禁用软件包，包名前加 `-` 表示禁用 |
-| `extra_config` | 临时追加原始 Kconfig 配置行 |
 | `upload_packages` | 是否额外上传 `bin/packages` |
 | `verbose_fallback` | 编译失败后是否用 `make -j1 V=s` 重新输出详细日志 |
 | `enable_wifi_init_fix` | 修复光影猫二代 WiFi 初始化，默认启用。优先在 MT7922 创建单个 5 GHz 热点，缺卡时回退到 AIC8800，默认国家代码为 `CN` |
 | `enable_bbrv3` | 是否启用本仓库内置 BBRv3 补丁；禁用时使用 ImmortalWrt 默认 BBR v1 |
+| `enable_qosmate` | 是否将 QoSmate 编译进固件，默认 `false`；开启后下载并内置 qosmate、LuCI 与简体中文翻译，服务仍需手动启用 |
 
 `upstream-compat.yml` 是定时巡检工作流，不需要手动填写参数，也可以在 Actions 页面手动触发。
 

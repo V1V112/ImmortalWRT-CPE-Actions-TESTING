@@ -36,21 +36,6 @@ on:
         default: true
         type: boolean
 
-      extra_feeds:
-        description: "可选：额外 feeds 源，每行一个 src-git 配置"
-        required: false
-        type: string
-
-      extra_packages:
-        description: "可选：额外软件包名称。前面加 - 表示禁用某个软件包"
-        required: false
-        type: string
-
-      extra_config:
-        description: "可选：追加到 profile 配置之后的原始 .config 配置行"
-        required: false
-        type: string
-
       upload_packages:
         description: "是否把 bin/packages 目录也作为构建产物上传"
         required: true
@@ -75,6 +60,12 @@ on:
         default: true
         type: boolean
 
+      enable_qosmate:
+        description: "是否将 QoSmate 编译进固件"
+        required: true
+        default: false
+        type: boolean
+
   workflow_call:
     inputs:
       profile:
@@ -97,18 +88,6 @@ on:
         required: false
         type: boolean
         default: true
-      extra_feeds:
-        required: false
-        type: string
-        default: ""
-      extra_packages:
-        required: false
-        type: string
-        default: ""
-      extra_config:
-        required: false
-        type: string
-        default: ""
       upload_packages:
         required: false
         type: boolean
@@ -125,6 +104,10 @@ on:
         required: false
         type: boolean
         default: true
+      enable_qosmate:
+        required: false
+        type: boolean
+        default: false
     secrets:
       CUSTOM_CONFIG_TOKEN:
         required: false
@@ -139,6 +122,7 @@ env:
   OPENWRT_DIR: ${{ github.workspace }}/workdir/immortalwrt
   PROJECT_DIR: ${{ github.workspace }}
   BUILD_PROFILE: ${{ inputs.profile }}
+  ENABLE_QOSMATE: ${{ inputs.enable_qosmate }}
   TZ: Asia/Shanghai
 
 jobs:
@@ -206,7 +190,6 @@ jobs:
 
       - name: 准备 feeds 和自定义软件包
         env:
-          EXTRA_FEEDS: ${{ inputs.extra_feeds }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           scripts/add-feeds.sh "$OPENWRT_DIR"
@@ -234,9 +217,6 @@ jobs:
           scripts/prepare-overlay.sh "$OPENWRT_DIR"
 
       - name: 生成 .config 配置
-        env:
-          EXTRA_PACKAGES: ${{ inputs.extra_packages }}
-          EXTRA_CONFIG: ${{ inputs.extra_config }}
         run: |
           scripts/generate-config.sh "$OPENWRT_DIR" "profiles/$BUILD_PROFILE"
           requested_config="$(mktemp)"

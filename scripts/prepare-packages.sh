@@ -18,6 +18,13 @@ CUSTOM_DIR="$OPENWRT_DIR/package/custom"
 LOCAL_DIR="$OPENWRT_DIR/package/local"
 mkdir -p "$CUSTOM_DIR" "$LOCAL_DIR"
 
+QOSMATE_ENABLED=false
+case "${ENABLE_QOSMATE:-false}" in
+  true|1|yes) QOSMATE_ENABLED=true ;;
+  false|0|no) QOSMATE_ENABLED=false ;;
+  *) die "ENABLE_QOSMATE 只接受 true 或 false：${ENABLE_QOSMATE:-}" ;;
+esac
+
 remove_if_exists() {
   local path="$1"
   if [ -e "$path" ] || [ -L "$path" ]; then
@@ -166,6 +173,30 @@ apply_package_source_patches() {
   shopt -u nullglob
 }
 
+remove_qosmate_residue() {
+  local stale path
+
+  for stale in "$CUSTOM_DIR/qosmate" "$CUSTOM_DIR/luci-app-qosmate"; do
+    remove_if_exists "$stale"
+  done
+
+  # 复用本机构建树时清掉上次开启 QoSmate 留下的编译产物、staging 标记和安装包。
+  for stale in "$OPENWRT_DIR/build_dir" "$OPENWRT_DIR/staging_dir" "$OPENWRT_DIR/bin"; do
+    [ -d "$stale" ] || continue
+    while IFS= read -r -d '' path; do
+      remove_if_exists "$path"
+    done < <(find "$stale" -mindepth 1 -name '*qosmate*' -print0 2>/dev/null)
+  done
+
+  # 删除的 package 目录不会改变扫描时间戳，清掉 package 元数据缓存以强制重新扫描。
+  rm -rf "$OPENWRT_DIR/tmp/info"
+  rm -f "$OPENWRT_DIR/tmp/.packageinfo" \
+    "$OPENWRT_DIR/tmp/.config-package.in" \
+    "$OPENWRT_DIR/tmp/.packagedeps" \
+    "$OPENWRT_DIR/tmp/.packageauxvars" \
+    "$OPENWRT_DIR/tmp/.packageusergroup"
+}
+
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
@@ -180,11 +211,24 @@ if [ -f "$PACKAGE_SOURCES" ]; then
       die "$name 的软件包源码行无效"
     fi
 
+    if [ "$QOSMATE_ENABLED" != true ]; then
+      case "$name" in
+        qosmate|luci-app-qosmate)
+          log "未启用 QoSmate，跳过软件包源码: $name"
+          continue
+          ;;
+      esac
+    fi
+
     clone_package_source "$name" "$repo" "$ref" "$dest" "$subdir"
   done < "$PACKAGE_SOURCES"
 fi
 
-apply_package_source_patches
+if [ "$QOSMATE_ENABLED" = true ]; then
+  apply_package_source_patches
+else
+  remove_qosmate_residue
+fi
 
 # ImmortalWrt 扫描软件包时按目录名去重。套件包到位后，移除带 @BROKEN 的上游同名包。
 if [ -f "$CUSTOM_DIR/pcat-manager/Makefile" ]; then

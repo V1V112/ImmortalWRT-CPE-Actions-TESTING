@@ -29,9 +29,9 @@
 
 ## QoSmate 流量整形
 
-- 两个 profile 均内置 `qosmate`、`luci-app-qosmate` 与 `luci-i18n-qosmate-zh-cn`，支持 CAKE、HFSC、HTB 与 Hybrid（HFSC+CAKE）。
-- `kmod-sched-cake`、`kmod-sched-ctinfo`、`kmod-ifb`、`kmod-netem`、`kmod-sched-red`、`kmod-veth`、`coreutils-sleep` 等由 `qosmate` 的 `DEPENDS` 自动带入；HFSC/HTB 来自 `kmod-sched` → `kmod-sched-core`，不在 `packages.txt` 中重复列举。
-- 默认禁用：安装后的 `/etc/config/qosmate` 中 `global.enabled` 为 `0`，需要在 LuCI 的 **网络 → QoSmate** 中填写带宽、选择队列并手动启用。
+- 通过 GitHub Actions 的 `enable_qosmate` 布尔开关（默认 `false`）可选编译，对 m28c 和 photonicat2 都适用。关闭时不下载 QoSmate 源码、不应用翻译补丁、不内置软件包；开启时才写入 `qosmate`、`luci-app-qosmate`、`luci-i18n-qosmate-zh-cn` 并下载应用补丁。
+- 开启后支持 CAKE、HFSC、HTB 与 Hybrid（HFSC+CAKE）。`kmod-sched-cake`、`kmod-sched-ctinfo`、`kmod-ifb`、`kmod-netem`、`kmod-sched-red`、`kmod-veth`、`coreutils-sleep` 等由 `qosmate` 的 `DEPENDS` 自动带入；HFSC/HTB 来自 `kmod-sched` → `kmod-sched-core`，不在 `packages.txt` 中重复列举。
+- 服务默认禁用：安装后的 `/etc/config/qosmate` 中 `global.enabled` 为 `0`，需要在 LuCI 的 **网络 → QoSmate** 中填写带宽、选择队列并手动启用。
 - 与 BBRv3 及 firewall4/nftables 兼容。QoSmate 使用独立的 `inet dscptag` / `inet qosmate_custom` nftables 表，不使用 iptables，也不修改 sysctl。
 - **不要在启用 QoSmate 时使用流量卸载**：硬件流量卸载会绕过 qdisc；软件流量卸载只被上游视为降级兼容（SFO 模式），状态检查仍会报告 CRITICAL。应关闭 `flow_offloading` 与 `flow_offloading_hw`。
 - 与 momo 透明代理没有 nft 表名和 mark 冲突，但 TProxy 连接不经过 QoSmate 默认的 forward 标记链，代理流量的 DSCP 分类会受限。完整分析见 [QOSMATE.md](QOSMATE.md)。

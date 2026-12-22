@@ -20,6 +20,13 @@ TARGET_CONFIG="$PROFILE_DIR/target.config"
 PACKAGES_FILE="$PROFILE_DIR/packages.txt"
 CUSTOM_CONFIG="$PROJECT_DIR/configs/custom.config"
 OUT="$OPENWRT_DIR/.config"
+QOSMATE_PACKAGES=(qosmate luci-app-qosmate luci-i18n-qosmate-zh-cn)
+
+case "${ENABLE_QOSMATE:-false}" in
+  true|1|yes) QOSMATE_ENABLED=true ;;
+  false|0|no) QOSMATE_ENABLED=false ;;
+  *) die "ENABLE_QOSMATE 只接受 true 或 false：${ENABLE_QOSMATE:-}" ;;
+esac
 
 need_file "$COMMON_PROFILE/target.config"
 need_file "$COMMON_PROFILE/packages.txt"
@@ -82,20 +89,18 @@ trap 'rm -f "$tmp"' EXIT
   printf '\n# 来自 %s 的软件包\n' "$PACKAGES_FILE"
   emit_packages_from_text < "$PACKAGES_FILE"
 
-  if [ -n "${EXTRA_PACKAGES:-}" ]; then
-    printf '\n# 来自工作流 extra_packages 的软件包\n'
-    printf '%s\n' "$EXTRA_PACKAGES" | emit_packages_from_text
-  fi
+  printf '\n# QoSmate（ENABLE_QOSMATE=%s）\n' "$QOSMATE_ENABLED"
+  for pkg in "${QOSMATE_PACKAGES[@]}"; do
+    if [ "$QOSMATE_ENABLED" = true ]; then
+      emit_package_config "$pkg"
+    else
+      emit_package_config "-$pkg"
+    fi
+  done
 
   if [ -f "$CUSTOM_CONFIG" ]; then
     printf '\n# 来自 configs/custom.config 的原始配置\n'
     cat "$CUSTOM_CONFIG"
-  fi
-
-  if [ -n "${EXTRA_CONFIG:-}" ]; then
-    printf '\n# 来自工作流 extra_config 的原始配置\n'
-    printf '%s\n' "$EXTRA_CONFIG"
-    printf '\n'
   fi
 } > "$tmp"
 

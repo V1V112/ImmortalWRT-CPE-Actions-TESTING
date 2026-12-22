@@ -36,21 +36,6 @@ on:
         default: true
         type: boolean
 
-      extra_feeds:
-        description: "可选：额外 feeds 源，每行一个 src-git 配置"
-        required: false
-        type: string
-
-      extra_packages:
-        description: "可选：额外软件包名称。前面加 - 表示禁用某个软件包"
-        required: false
-        type: string
-
-      extra_config:
-        description: "可选：追加到 profile 配置之后的原始 .config 配置行"
-        required: false
-        type: string
-
       upload_packages:
         description: "是否把 bin/packages 目录也作为构建产物上传"
         required: true
@@ -75,6 +60,12 @@ on:
         default: true
         type: boolean
 
+      enable_qosmate:
+        description: "是否将 QoSmate 编译进固件"
+        required: true
+        default: false
+        type: boolean
+
 permissions:
   contents: read
 
@@ -87,13 +78,11 @@ jobs:
       custom_config_branch: ${{ inputs.custom_config_branch }}
       custom_config_required: ${{ inputs.custom_config_required }}
       require_build_secrets: ${{ inputs.require_build_secrets }}
-      extra_feeds: ${{ inputs.extra_feeds }}
-      extra_packages: ${{ inputs.extra_packages }}
-      extra_config: ${{ inputs.extra_config }}
       upload_packages: ${{ inputs.upload_packages }}
       verbose_fallback: ${{ inputs.verbose_fallback }}
       enable_wifi_init_fix: ${{ inputs.enable_wifi_init_fix }}
       enable_bbrv3: ${{ inputs.enable_bbrv3 }}
+      enable_qosmate: ${{ inputs.enable_qosmate }}
     secrets:
       CUSTOM_CONFIG_TOKEN: ${{ secrets.CUSTOM_CONFIG_TOKEN }}
       DDNS_CF_API_TOKEN: ${{ secrets.DDNS_CF_API_TOKEN }}

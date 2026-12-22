@@ -36,6 +36,9 @@ export OPENWRT_DIR="$PROJECT_DIR/workdir/immortalwrt-$profile"
 git clone --depth=1 --single-branch --branch master https://github.com/immortalwrt/immortalwrt.git "$OPENWRT_DIR"
 git -C "$OPENWRT_DIR" rev-parse HEAD
 
+# 默认不编入 QoSmate；需要时取消注释（同时影响源码准备、配置生成和校验）
+# export ENABLE_QOSMATE=true
+
 scripts/add-feeds.sh "$OPENWRT_DIR"
 cd "$OPENWRT_DIR"
 ./scripts/feeds update -a

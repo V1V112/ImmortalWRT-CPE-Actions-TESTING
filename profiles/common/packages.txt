@@ -108,13 +108,9 @@ kmod-sched-bpf
 kmod-ifb
 kmod-tun
 
-# QoSmate 流量整形与 QoS 管理界面（CAKE / HFSC / HTB / Hybrid）。
-# 不在这里重复列举 kmod-sched-cake、kmod-sched-ctinfo、kmod-netem、
-# kmod-sched-red、kmod-veth、coreutils-sleep 等依赖，qosmate 的 DEPENDS 会自动带入。
-# 安装后的 /etc/config/qosmate 默认 global.enabled='0'，需要在 LuCI 中手动配置并启用。
-qosmate
-luci-app-qosmate
-luci-i18n-qosmate-zh-cn
+# QoSmate 为可选编译项：工作流 enable_qosmate=true 时由 scripts/generate-config.sh
+# 条件加入 qosmate、luci-app-qosmate、luci-i18n-qosmate-zh-cn（依赖由 DEPENDS 带入）。
+# 默认不在此列出，避免关闭开关时仍被编入固件。
 
 # momo 透明代理插件
 momo

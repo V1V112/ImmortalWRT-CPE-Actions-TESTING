@@ -1,10 +1,23 @@
 # QoSmate 集成与兼容性
 
-QoSmate 是基于 nftables DSCP 标记与 `tc` 队列的 QoS 流量整形工具。本项目在两个
-Rockchip / ARM64 设备 profile（`photonicat2` 与 `m28c`）中默认内置 QoSmate 后端、
-LuCI 管理界面和简体中文翻译，但**服务默认禁用**，由用户通过 LuCI 手动配置并启用。
+QoSmate 是基于 nftables DSCP 标记与 `tc` 队列的 QoS 流量整形工具。本项目通过
+GitHub Actions 的 `enable_qosmate` 布尔开关（默认 `false`）把它作为两个
+Rockchip / ARM64 设备 profile（`photonicat2` 与 `m28c`）的**可选编译内容**。
+开关只决定是否编入固件；编入后 QoS 服务仍默认禁用，由用户通过 LuCI 手动配置并启用。
 
 返回 [项目 README](../README.md) 或 [文档索引](README.md)。
+
+## 编译开关
+
+| 开关 | 行为 |
+| --- | --- |
+| `enable_qosmate=true` | 下载 `qosmate` 与 `luci-app-qosmate` 源码，应用简体中文翻译补丁，在 `.config` 中选中 `qosmate`、`luci-app-qosmate`、`luci-i18n-qosmate-zh-cn`，并自动带入依赖。 |
+| `enable_qosmate=false`（默认，未指定同此） | 不下载 QoSmate 专用源码，不应用翻译补丁，三个入口包均写入 `# ... is not set`，并清理复用构建树中的 QoSmate 源码、编译产物和 package 元数据缓存。 |
+
+开关通过工作流顶层 `ENABLE_QOSMATE` 环境变量传到 `scripts/prepare-packages.sh`、
+`scripts/generate-config.sh` 和 `scripts/validate-build.sh`；两个设备 profile 使用同一套逻辑。
+其他软件包独立需要的 `firewall4`、`kmod-sched`、`kmod-ifb` 等依赖仍留在
+`profiles/common/packages.txt`，不随开关移除。
 
 ## 版本与源码
 
@@ -17,15 +30,19 @@ LuCI 管理界面和简体中文翻译，但**服务默认禁用**，由用户�
 不固定标签；由 `scripts/prepare-packages.sh` 克隆到 `package/custom/qosmate` 与
 `package/custom/luci-app-qosmate`，沿用项目现有的第三方源码包流程。每次构建以当时
 `main` 的实际提交为准，表中最后一列仅记录检查时的提交。上游许可证为
-GPL-3.0-or-later。
+GPL-3.0-or-later。只有在 `enable_qosmate=true` 时才会执行这一步；关闭时跳过这两个
+条目，并删除上次开启可能留下的源码、`build_dir`、`staging_dir`、`bin` 及
+package 元数据缓存。
 
 上游 `luci-app-qosmate` 当前 `main` 自带 `po/zh_Hans/qosmate.po`，但它的手写 Makefile
 没有生成 LuCI 翻译包。`patches/common/qosmate/luci-app-qosmate-zh-cn.patch` 在克隆后
-补上 `luci-i18n-qosmate-zh-cn`，详见下文“简体中文界面”。
+仅在开关开启时补上 `luci-i18n-qosmate-zh-cn`，详见下文“简体中文界面”。
 
 ## 编入的软件包
 
-`profiles/common/packages.txt` 只列出三个入口包：
+`profiles/common/packages.txt` 不默认列出 QoSmate。`scripts/generate-config.sh` 在
+`ENABLE_QOSMATE=true` 时写入以下三个入口包；关闭或未指定时写入对应的
+`# CONFIG_PACKAGE_... is not set`：
 
 ```text
 qosmate
@@ -128,11 +145,13 @@ tc -s qdisc show dev <WAN>
 
 ## 编译期校验
 
-`scripts/validate-build.sh config` 对两个 profile 都要求 `.config` 中存在
+`scripts/validate-build.sh config` 依据 `ENABLE_QOSMATE` 校验：开启时要求
 `CONFIG_PACKAGE_qosmate=y`、`CONFIG_PACKAGE_luci-app-qosmate=y` 和
-`CONFIG_PACKAGE_luci-i18n-qosmate-zh-cn=y`。`tests/test-qosmate-integration.sh` 会
-核对源码 main ref、补丁、上游 `REQUIRED_PACKAGES` 与两个 Makefile 的 `DEPENDS` 的
-对应关系，以及生成配置和 `validate-build.sh` 的缺失包失败分支。
+`CONFIG_PACKAGE_luci-i18n-qosmate-zh-cn=y`；关闭或未指定时要求三个包都没有被选中。
+`validate-build.sh images` 还按同一开关核对最终 manifest：开启时三包必须都在 manifest，
+关闭时不得出现。`tests/test-qosmate-integration.sh` 覆盖 m28c / photonicat2 与
+开启 / 关闭四种组合，并检查生成配置、校验失败分支、manifest、源码克隆、翻译补丁，
+以及关闭开关时对复用构建树的残留清理。
 
 更新 QoSmate：
 

@@ -31,10 +31,6 @@ append_if_exists() {
 append_if_exists "$PROJECT_DIR/feeds/third-party.feeds"
 append_if_exists "$PROJECT_DIR/feeds/custom.feeds"
 
-if [ -n "${EXTRA_FEEDS:-}" ]; then
-  printf '%s\n' "$EXTRA_FEEDS" >> "$incoming"
-fi
-
 log "正在合并第三方 feeds 到 feeds.conf.default"
 
 cat "$FEEDS_CONF" "$incoming" | awk '

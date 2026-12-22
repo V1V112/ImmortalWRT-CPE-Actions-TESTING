@@ -13,6 +13,14 @@ PROFILE="$3"
 device="$(profile_device "$PROFILE")"
 REQUESTED_CONFIG="${4:-}"
 pcat2_packages=(pcat-manager pcat2-display-mini luci-app-photonicat2)
+qosmate_packages=(qosmate luci-app-qosmate luci-i18n-qosmate-zh-cn)
+
+QOSMATE_ENABLED=false
+case "${ENABLE_QOSMATE:-false}" in
+  true|1|yes) QOSMATE_ENABLED=true ;;
+  false|0|no) QOSMATE_ENABLED=false ;;
+  *) die "ENABLE_QOSMATE 只接受 true 或 false：${ENABLE_QOSMATE:-}" ;;
+esac
 
 check_photonicat2_config() {
   local config="$1" package requested
@@ -107,11 +115,19 @@ validate_config() {
     fi
   done
 
-  # 两款设备共用 QoSmate 三件套；翻译包由 patches/common/qosmate 的 Makefile 补丁提供。
-  for package in qosmate luci-app-qosmate luci-i18n-qosmate-zh-cn; do
-    grep -Fxq "CONFIG_PACKAGE_${package}=y" "$config" ||
-      die "make defconfig 后未内置 $package"
-  done
+  # QoSmate 三件套由 enable_qosmate 开关控制；翻译包由 patches/common/qosmate 的补丁提供。
+  if [ "$QOSMATE_ENABLED" = true ]; then
+    for package in "${qosmate_packages[@]}"; do
+      grep -Fxq "CONFIG_PACKAGE_${package}=y" "$config" ||
+        die "make defconfig 后未内置 $package"
+    done
+  else
+    for package in "${qosmate_packages[@]}"; do
+      if grep -Eq "^CONFIG_PACKAGE_${package}=(y|m)$" "$config"; then
+        die "enable_qosmate=false，但 make defconfig 后选中了 $package"
+      fi
+    done
+  fi
 
   check_photonicat2_config "$config"
   log "已核对 $PROFILE ($device) 的构建配置"
@@ -141,6 +157,41 @@ check_photonicat2_manifest() {
     fi
   done
   die "镜像 manifest 缺少已选择的光影猫二代软件包：${expected[*]}"
+}
+
+check_qosmate_manifest() {
+  local target_dir="$1" manifest package
+  local -a manifests=()
+
+  for manifest in "$target_dir/"*.manifest; do
+    [ -f "$manifest" ] || continue
+    manifests+=("$manifest")
+  done
+
+  if [ "$QOSMATE_ENABLED" = true ]; then
+    [ "${#manifests[@]}" -gt 0 ] ||
+      die "未找到镜像 manifest，无法核对 QoSmate 软件包"
+    for manifest in "${manifests[@]}"; do
+      if awk -v packages="${qosmate_packages[*]}" '
+        BEGIN { count = split(packages, expected); for (i = 1; i <= count; i++) needed[expected[i]] = 1 }
+        $1 in needed { delete needed[$1]; count-- }
+        END { exit (count > 0) }
+      ' "$manifest"; then
+        log "镜像 manifest 已包含 ${qosmate_packages[*]}"
+        return 0
+      fi
+    done
+    die "镜像 manifest 缺少已启用的 QoSmate 软件包：${qosmate_packages[*]}"
+  fi
+
+  for manifest in "${manifests[@]}"; do
+    for package in "${qosmate_packages[@]}"; do
+      if awk -v package="$package" '$1 == package { found = 1 } END { exit !found }' "$manifest"; then
+        die "enable_qosmate=false，但镜像 manifest 包含 $package"
+      fi
+    done
+  done
+  log "已核对镜像 manifest 未包含 QoSmate 软件包"
 }
 
 check_bbr_kernel() {
@@ -229,6 +280,7 @@ validate_images() {
     fi
   done
   check_photonicat2_manifest "$target_dir"
+  check_qosmate_manifest "$target_dir"
 }
 
 case "$1" in
