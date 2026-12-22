@@ -57,6 +57,7 @@ scripts/prepare-overlay.sh "$OPENWRT_DIR"
 scripts/generate-config.sh "$OPENWRT_DIR" "profiles/$profile"
 make -C "$OPENWRT_DIR" defconfig
 scripts/validate-build.sh config "$OPENWRT_DIR" "$profile"
+python3 patches/common/aic8800/check-compat.py "$OPENWRT_DIR" # AIC8800 专属兼容性预检
 scripts/stage-bbrv3-patches.sh "$OPENWRT_DIR" # 对应工作流的 enable_bbrv3=true
 
 make -C "$OPENWRT_DIR" download -j"$(nproc)"

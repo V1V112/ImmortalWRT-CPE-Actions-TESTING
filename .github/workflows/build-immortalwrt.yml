@@ -225,6 +225,9 @@ jobs:
           make -C "$OPENWRT_DIR" defconfig
           scripts/validate-build.sh config "$OPENWRT_DIR" "$BUILD_PROFILE" "$requested_config"
 
+      - name: AIC8800 cfg80211 接口兼容性预检
+        run: python3 patches/common/aic8800/check-compat.py "$OPENWRT_DIR"
+
       - name: 放置 BBRv3 内核补丁
         env:
           BBRV3_ENABLED: ${{ inputs.enable_bbrv3 }}

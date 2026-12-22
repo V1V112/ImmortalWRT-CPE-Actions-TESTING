@@ -1,0 +1,124 @@
+--- a/src/PCIE/driver_fw/driver/aic8800/aic8800_fdrv/rwnx_main.c
++++ b/src/PCIE/driver_fw/driver/aic8800/aic8800_fdrv/rwnx_main.c
+@@ -2453,9 +2453,10 @@
+ #if (LINUX_VERSION_CODE >= HIGH_KERNEL_VERSION)
+ 																int link_id,
+ #endif
+-								 u8 key_index, bool pairwise, const u8 *mac_addr,
++								 u8 key_index, enum nl80211_key_type key_type, const u8 *mac_addr,
+ 								 struct key_params *params)
+ {
++	bool pairwise = key_type == NL80211_KEYTYPE_PAIRWISE;
+ 	struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
+ #ifdef BUILD_OPENWRT
+ 	struct net_device *netdev = wdev->netdev;
+@@ -2575,7 +2576,7 @@
+ #if (LINUX_VERSION_CODE >= HIGH_KERNEL_VERSION)
+ 																int link_id,
+ #endif
+-								 u8 key_index, bool pairwise, const u8 *mac_addr,
++								 u8 key_index, enum nl80211_key_type key_type, const u8 *mac_addr,
+ 								 void *cookie,
+ 								 void (*callback)(void *cookie, struct key_params*))
+ {
+@@ -2599,7 +2600,7 @@
+ 																int link_id,
+ #endif
+ 
+-								 u8 key_index, bool pairwise, const u8 *mac_addr)
++								 u8 key_index, enum nl80211_key_type key_type, const u8 *mac_addr)
+ {
+ 	struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
+ #ifdef BUILD_OPENWRT
+@@ -2744,7 +2745,7 @@
+ #if (LINUX_VERSION_CODE >= HIGH_KERNEL_VERSION)
+ 									0,
+ #endif
+-		sme->key_idx, false, NULL, &key_params);
++		sme->key_idx, NL80211_KEYTYPE_GROUP, NULL, &key_params);
+ 	}
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0) || defined(CONFIG_WPA3_FOR_OLD_KERNEL)
+ 	else if ((sme->auth_type == NL80211_AUTHTYPE_SAE) &&
+--- a/src/SDIO/driver_fw/driver/aic8800/aic8800_fdrv/rwnx_main.c
++++ b/src/SDIO/driver_fw/driver/aic8800/aic8800_fdrv/rwnx_main.c
+@@ -2297,10 +2297,11 @@
+ #if (LINUX_VERSION_CODE >= HIGH_KERNEL_VERSION2)
+ 																	 int link_id,
+ #endif
+-									 u8 key_index, bool pairwise, const u8 *mac_addr,
++									 u8 key_index, enum nl80211_key_type key_type, const u8 *mac_addr,
+ 									 struct key_params *params)
+ 
+ {
++	bool pairwise = key_type == NL80211_KEYTYPE_PAIRWISE;
+ 	struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
+ #ifdef BUILD_OPENWRT
+ 	struct net_device *netdev = wdev->netdev;
+@@ -2420,7 +2421,7 @@
+ #if (LINUX_VERSION_CODE >= HIGH_KERNEL_VERSION2)
+                                                                  int link_id,
+ #endif
+-								 u8 key_index, bool pairwise, const u8 *mac_addr,
++								 u8 key_index, enum nl80211_key_type key_type, const u8 *mac_addr,
+ 								 void *cookie,
+ 								 void (*callback)(void *cookie, struct key_params*))
+ {
+@@ -2443,7 +2444,7 @@
+ #if (LINUX_VERSION_CODE >= HIGH_KERNEL_VERSION2)
+                                                                  int link_id,
+ #endif
+-								 u8 key_index, bool pairwise, const u8 *mac_addr)
++								 u8 key_index, enum nl80211_key_type key_type, const u8 *mac_addr)
+ {
+ 	struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
+ #ifdef BUILD_OPENWRT
+@@ -2596,7 +2597,7 @@
+ #if (LINUX_VERSION_CODE >= HIGH_KERNEL_VERSION2)
+                                 0,
+ #endif
+-				sme->key_idx, false, NULL, &key_params);
++				sme->key_idx, NL80211_KEYTYPE_GROUP, NULL, &key_params);
+ 	}
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0) || defined(CONFIG_WPA3_FOR_OLD_KERNEL)
+ 	else if ((sme->auth_type == NL80211_AUTHTYPE_SAE) &&
+--- a/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
++++ b/src/USB/driver_fw/drivers/aic8800/aic8800_fdrv/rwnx_main.c
+@@ -2954,9 +2954,10 @@
+ #if (LINUX_VERSION_CODE >= HIGH_KERNEL_VERSION2)
+                                                                  int link_id,
+ #endif
+-                                 u8 key_index, bool pairwise, const u8 *mac_addr,
++                                 u8 key_index, enum nl80211_key_type key_type, const u8 *mac_addr,
+                                  struct key_params *params)
+ {
++    bool pairwise = key_type == NL80211_KEYTYPE_PAIRWISE;
+     struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
+ #ifdef BUILD_OPENWRT
+     struct net_device *netdev = wdev->netdev;
+@@ -3078,7 +3079,7 @@
+                                                                  int link_id,
+ #endif
+ 
+-                                 u8 key_index, bool pairwise, const u8 *mac_addr,
++                                 u8 key_index, enum nl80211_key_type key_type, const u8 *mac_addr,
+                                  void *cookie,
+                                  void (*callback)(void *cookie, struct key_params*))
+ {
+@@ -3102,7 +3103,7 @@
+                                                                  int link_id,
+ #endif
+ 
+-                                 u8 key_index, bool pairwise, const u8 *mac_addr)
++                                 u8 key_index, enum nl80211_key_type key_type, const u8 *mac_addr)
+ {
+     struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
+ #ifdef BUILD_OPENWRT
+@@ -3259,7 +3260,7 @@
+ #if (LINUX_VERSION_CODE >= HIGH_KERNEL_VERSION2)
+                                 0,
+ #endif
+-	sme->key_idx, false, NULL, &key_params);
++	sme->key_idx, NL80211_KEYTYPE_GROUP, NULL, &key_params);
+     }
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0) || defined(CONFIG_WPA3_FOR_OLD_KERNEL)
+     else if ((sme->auth_type == NL80211_AUTHTYPE_SAE) &&
